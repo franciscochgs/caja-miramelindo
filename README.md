@@ -15,7 +15,7 @@ Caja diaria del Hotel Spa Miramelindo. Se usa en **https://caja.miramelindo.com*
 
 ## Dónde corre
 
-- **Página:** Vercel, proyecto `caja-miramelindo`. Cada cambio en la rama `main` se publica solo.
+- **Página:** Vercel, proyecto `caja-miramelindo`, conectado a este repositorio. Cada cambio en la rama `main` se publica solo en un par de minutos.
 - **Base de datos:** Supabase, proyecto `generador-menus-ecuagesa`, esquema `caja`. Los cambios de base se aplican aparte, como migraciones.
 
 ## Cómo se hace un cambio
