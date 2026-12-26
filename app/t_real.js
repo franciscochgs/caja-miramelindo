@@ -98,6 +98,12 @@ const fs = require('fs');
   await p.locator('.mov:has-text("Entrega a Manuel") [data-tipo=anular]').click(); await pin('Manuel', '22'); await p.fill('#f-detalle', 'monto equivocado'); await p.click('[data-act=okAnular]'); await listo(); await p.click('[data-act=fin]');
   ok('la pantalla muestra los 5 movimientos, uno anulado', (await p.locator('#listaEntradas .mov, #listaSalidas .mov').count()) === 5 && /anuló Manuel: monto equivocado/.test(await T()) && /Entradas \$102\.72 Efectivo \$20\.00 Tarjeta \$82\.72/.test(await T()) && /Salidas \$13\.50 Pagos \$13\.50 Entregas a administración \$0\.00/.test(await T()) && /A cargo hoy: Israel/.test(await T()) && /Anotando ahora: Manuel/.test(await T()) && /Debería haber en el cajón \$22\.00/.test(await T()));
   ok('en la base la entrega sigue ahí, con su anulación aparte', (await q1(`select count(*)::int n from caja.movimientos`)).n === 5 && (await q1(`select count(*)::int n from caja.anulaciones`)).n === 1);
+  // ingreso de administración: Manuel mete $3 al cajón
+  await p.click('[data-tipo=aporte]'); await pin('Manuel', '22'); await p.fill('#f-monto', '3'); await p.click('[data-act=okAporte]'); await listo();
+  ok('ingreso de administración guardado', /Ingreso guardado: \$3.00 que puso Manuel/.test(await T())); await p.click('[data-act=fin]');
+  r = await q1(`select m.monto_c, pr.nombre puso, pp.nombre anoto from caja.movimientos m join caja.personas pr on pr.id = m.recibe join caja.personas pp on pp.id = m.por where m.tipo = 'aporte'`);
+  ok('en la base: ingreso con quién lo puso', r && r.monto_c === 300 && r.puso === 'Manuel' && r.anoto === 'Manuel', r);
+  ok('en pantalla: va en Entradas, no cuenta como venta por forma de pago y sube lo que debería haber', /Entradas \$105\.72 Efectivo \$20\.00 Tarjeta \$82\.72 Transferencia \$0\.00 De administración \$3\.00/.test(await T()) && /\+ De administración \$3\.00/.test(await T()) && /Debería haber en el cajón \$25\.00/.test(await T()), (await T()).slice(0, 600));
 
   // 5. sin internet: avisa y no pierde lo escrito
   await p.fill('#q-que', 'gas'); await p.fill('#q-pmonto', '7');
@@ -120,19 +126,19 @@ const fs = require('fs');
   ok('PIN que ya no vale: no guarda, avisa y vuelve a pedirlo', /volver a poner el PIN/.test(await T()) && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 900`)).n === 0 && await p.locator('.rapida').count() === 0);
   await db.exec(`update caja.personas set pin_hash = '${h0.pin_hash}', intentos = 0, bloqueado_hasta = null where nombre = 'Israel'`);
   // 6c. Enter en la fila rápida no dispara nada más (antes apretaba el botón principal de la pantalla)
-  await turno('Israel', '11'); await p.fill('#q-monto', '3'); await p.press('#q-monto', 'Enter');
-  ok('Enter pasa al botón Efectivo y no abre el cierre', await p.evaluate(() => document.activeElement.dataset.forma) === 'Efectivo' && await p.locator('.rapida').count() === 2 && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 300`)).n === 0);
+  await turno('Israel', '11'); await p.fill('#q-monto', '3.33'); await p.press('#q-monto', 'Enter');
+  ok('Enter pasa al botón Efectivo y no abre el cierre', await p.evaluate(() => document.activeElement.dataset.forma) === 'Efectivo' && await p.locator('.rapida').count() === 2 && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 333`)).n === 0);
   await p.fill('#q-monto', '');
 
-  // 7. cierre. Esperado: 15.50 + 20 - 12 - 1.50 - 7 = 15.00
+  // 7. cierre. Esperado: 15.50 + 20 + 3 (ingreso de administración) - 12 - 1.50 - 7 = 18.00
   await p.click('[data-tipo=cerrar]'); await pin('Manuel', '22'); await p.waitForSelector('#den-1000');
-  await p.fill('#den-1000', '1'); await p.fill('#den-500', '1'); await p.click('[data-act=okConteo]');
-  await p.fill('#f-lote', '82.72'); await p.click('[data-act=okLote]'); await p.fill('#f-monto', '10'); await p.click('[data-act=okRetiro]');
-  ok('al cerrar ve cuánto debería haber y que cuadra', /Debería haber \$15\.00/.test(await T()) && /Cuadra con lo anotado/.test(await T()));
+  await p.fill('#den-1000', '1'); await p.fill('#den-500', '1'); await p.fill('#den-100', '3'); await p.click('[data-act=okConteo]');
+  await p.fill('#f-lote', '82.72'); await p.click('[data-act=okLote]'); await p.fill('#f-monto', '13'); await p.click('[data-act=okRetiro]');
+  ok('al cerrar ve cuánto debería haber y que cuadra', /Debería haber \$18\.00/.test(await T()) && /Cuadra con lo anotado/.test(await T()));
   await p.click('[data-act=okCerrar]'); await cerrado();
   ok('cierra: quedan $5', /Quedan \$5.00/.test(await T())); await p.click('[data-act=fin]');
   r = await q1(`select cierre_c, lote_c, cierre_tardio, (select count(*)::int from caja.movimientos where al_cierre) ent from caja.jornadas`);
-  ok('cierre en la base: conteo, lote y entrega al cerrar', r.cierre_c === 1500 && r.lote_c === 8272 && r.cierre_tardio === false && r.ent === 1, r);
+  ok('cierre en la base: conteo, lote y entrega al cerrar', r.cierre_c === 1800 && r.lote_c === 8272 && r.cierre_tardio === false && r.ent === 1, r);
   ok('caja cerrada: no hay botones para anotar', await p.locator('.rapida,[data-tipo=turno],[data-tipo=anular]').count() === 0 && /Quedaron \$5.00/.test(await T()));
 
   // 8. día siguiente: abre con otra cantidad; administración lo ve
@@ -146,7 +152,7 @@ const fs = require('fs');
   ok('admin: cobro sin factura pendiente', /1 cobro\(s\) sin factura por \$82.72/.test(A) && /Almuerzo, familia francesa/.test(A));
   ok('admin: pago sin recibo y anulación', /1 pago\(s\) sin recibo/.test(A) && /1 movimiento\(s\) anulado/.test(A));
   ok('admin: el efectivo anotado cuadra con lo contado (sin alerta de efectivo)', !/en efectivo frente a lo anotado/.test(A));
-  ok('admin: entregado $10 a Manuel', /Manuel \$10.00/.test(A));
+  ok('admin: Manuel recibió $13 y puso $3: neto $10', /Entregado a administración \$10\.00/.test(A) && /Manuel · recibió \$13\.00 · puso \$3\.00 \$10\.00/.test(A) && /Puso administración \$3\.00/.test(A), A.slice(A.indexOf('Entregado'), A.indexOf('Entregado') + 300));
   await p.screenshot({ path: 's4.png', fullPage: true });
 
   // 9. un cajero no entra a administración ni llamando directo

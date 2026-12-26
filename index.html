@@ -37,6 +37,7 @@
   --i-candado:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2' ry='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
   --i-candado-abierto:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2' ry='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 9.9-1'/%3E%3C/svg%3E");
   --i-entrega:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17'/%3E%3Cpath d='m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9'/%3E%3Cpath d='m2 16 6 6'/%3E%3Ccircle cx='16' cy='9' r='2.9'/%3E%3Ccircle cx='6' cy='5' r='3'/%3E%3C/svg%3E");
+  --i-ingreso:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='20' height='12' rx='2'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Cpath d='M6 12h.01M18 12h.01'/%3E%3C/svg%3E");
   --i-lapiz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z'/%3E%3C/svg%3E");
   --i-recibo-si:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'/%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='m9 15 2 2 4-4'/%3E%3C/svg%3E");
   --i-recibo-no:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'/%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='m14.5 12.5-5 5'/%3E%3Cpath d='m9.5 12.5 5 5'/%3E%3C/svg%3E");
@@ -118,10 +119,16 @@ p{margin:0}
 @media (min-width:760px){
   .cajon{grid-template-columns:minmax(0,1.7fr) minmax(270px,1fr)}
   .cajon .mini{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cajon .mini:has(>div:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))} .cajon .mini:has(>div:nth-child(5))>div{padding:14px 12px}
   .cajon .mini>div{display:flex;flex-direction:column;justify-content:center;padding:14px 18px}
   .cajon .mini>div:nth-child(n+3){border-top:0}
   .cajon .mini>div+div{border-left:1px solid var(--line)}
   .cajon>.fila{flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
+}
+/* Con cinco casillas (cuando administración puso plata) no caben al lado del bloque azul en pantallas medianas: el bloque baja. */
+@media (min-width:760px) and (max-width:1099px){
+  .cajon:has(.mini>div:nth-child(5)){grid-template-columns:minmax(0,1fr)}
+  .cajon:has(.mini>div:nth-child(5))>.fila{flex-direction:row;align-items:center;justify-content:space-between}
 }
 
 /* ---------- botones ---------- */
@@ -136,7 +143,7 @@ button{font-family:inherit}
 .btn.big{min-height:66px;font-size:1.05rem;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:0;align-content:center;align-items:center;justify-items:start;text-align:left;padding:10px 18px}
 .btn.big::before{content:"";grid-column:1;grid-row:1 / span 2;width:24px;height:24px;background:currentColor;-webkit-mask:var(--ic,var(--i-lapiz)) center/contain no-repeat;mask:var(--ic,var(--i-lapiz)) center/contain no-repeat}
 .btn.big span{grid-column:2;font-weight:400;font-size:.85rem;opacity:.82}
-.btn.big[data-tipo=entrega]{--ic:var(--i-entrega)} .btn.big[data-tipo=cerrar]{--ic:var(--i-candado)} .btn.big[data-tipo=abrir]{--ic:var(--i-candado-abierto)} .btn.big[data-tipo=turno]{--ic:var(--i-lapiz)}
+.btn.big[data-tipo=entrega]{--ic:var(--i-entrega)} .btn.big[data-tipo=aporte]{--ic:var(--i-ingreso)} .btn.big[data-tipo=cerrar]{--ic:var(--i-candado)} .btn.big[data-tipo=abrir]{--ic:var(--i-candado-abierto)} .btn.big[data-tipo=turno]{--ic:var(--i-lapiz)}
 .btn.big[data-tipo=cerrar]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 @media (hover:hover){.btn.big[data-tipo=cerrar]:hover{background:var(--accent-2);border-color:var(--accent-2)}}
 .btn.link{min-height:0;border:0;background:none;color:var(--accent);padding:2px 0;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(11,64,102,.35)}
@@ -147,6 +154,8 @@ button{font-family:inherit}
 @media (hover:hover){.btn.pri[data-act=okAnular]:hover{background:#9c3b35;border-color:#9c3b35}}
 button:focus-visible{outline:3px solid rgba(11,64,102,.4);outline-offset:2px}
 .acciones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.acciones>:nth-child(3):last-child{grid-column:1/-1}
+@media (min-width:900px){.acciones:has(>:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))} .acciones>:nth-child(3):last-child{grid-column:auto}}
 @media (max-width:560px){.acciones{grid-template-columns:minmax(0,1fr)}}
 .grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -204,7 +213,7 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 #pendientes .mov .btn.link:hover{color:var(--accent-2)}
 @media (prefers-reduced-motion:no-preference){.mov.nueva{animation:nv 1.6s ease-out} @keyframes nv{from{background:var(--accent-soft)}to{background:transparent}}}
 .tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:.75rem;font-weight:600}
-.tag.pago{background:var(--neutro-soft);color:var(--muted)} .tag.entrega{background:var(--accent-soft);color:var(--accent)}
+.tag.pago{background:var(--neutro-soft);color:var(--muted)} .tag.entrega,.tag.aporte{background:var(--accent-soft);color:var(--accent)}
 .tag.nulo,.tag.sinf{background:var(--bad-soft);color:var(--bad)} .tag.cobro{background:var(--accent-soft);color:var(--accent)}
 
 /* Fila rápida: se escribe en la misma lista y cada toque de opción guarda. En cascada, como la hoja: la fila para anotar queda debajo. */

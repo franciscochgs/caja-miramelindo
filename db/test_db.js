@@ -117,6 +117,15 @@ const lanza = async (db, sql) => { try { await db.exec(sql); return false; } cat
   r = await mov('Manuel', '22', { tipo: 'entrega', monto_c: 500, recibe: P.Manuel });
   ok('entrega a administración', r.ok, r);
   const idEnt = r.id;
+  r = await mov('Manuel', '22', { tipo: 'aporte', monto_c: 300 });
+  ok('ingreso de administración sin decir quién lo puso: no', r.codigo === 'pone', r);
+  r = await mov('Manuel', '22', { tipo: 'aporte', monto_c: 300, pone: P.Israel });
+  ok('ingreso puesto por alguien que no es de administración: no', r.codigo === 'pone', r);
+  r = await mov('Israel', '11', { tipo: 'aporte', monto_c: 300, pone: P.Manuel });
+  ok('ingreso de administración: entra al cajón sin ser venta', r.ok, r);
+  r = (await db.query(`select m.tipo, m.monto_c, pr.nombre puso, pp.nombre anoto, m.forma, m.facturado from caja.movimientos m join caja.personas pr on pr.id = m.recibe join caja.personas pp on pp.id = m.por where m.tipo = 'aporte'`)).rows;
+  ok('queda guardado con quién lo puso y quién lo anotó, sin forma de pago ni factura', r.length === 1 && r[0].monto_c === 300 && r[0].puso === 'Manuel' && r[0].anoto === 'Israel' && r[0].forma === null && r[0].facturado === null, r);
+  ok('un ingreso sin persona no entra ni a la fuerza', /violates check constraint/.test(await lanza(db, `insert into caja.movimientos (jornada_id, tipo, monto_c, por) select id, 'aporte', 100, 1 from caja.jornadas limit 1`)));
   r = await mov('Manuel', '22', { tipo: 'regalo', monto_c: 500 });
   ok('tipo inventado: no', r.codigo === 'tipo', r);
 
@@ -139,7 +148,7 @@ const lanza = async (db, sql) => { try { await db.exec(sql); return false; } cat
 
   // --- estado: lo que ve la pantalla ---
   r = await rpc(db, 'caja_estado', { p_llave: L });
-  ok('estado abierta con 5 movimientos (1 anulado)', r.estado === 'abierta' && r.movs.length === 5 && r.movs.filter(m => m.anulado).length === 1 && r.jornada.abierta_por === 'Israel', r.movs.length);
+  ok('estado abierta con 6 movimientos (1 anulado, 1 ingreso de administración)', r.estado === 'abierta' && r.movs.length === 6 && r.movs.filter(m => m.tipo === 'aporte' && m.recibe === 'Manuel').length === 1 && r.movs.filter(m => m.anulado).length === 1 && r.jornada.abierta_por === 'Israel', r.movs.length);
   ok('la pantalla recibe con cuánto se abrió (decisión del 25/12: el cajero ve cuánto debería haber) pero no el detalle de billetes', r.jornada.apertura_c === 1550 && !JSON.stringify(r.jornada).includes('apertura_den'), r.jornada);
 
   // --- cerrar ---
@@ -196,12 +205,12 @@ const lanza = async (db, sql) => { try { await db.exec(sql); return false; } cat
   ok('administración: 3 jornadas, la más reciente primero', r.ok && r.dias.length === 3 && r.dias[0].fecha === hoy, r.dias && r.dias.map(d => d.fecha));
   const d1 = r.dias[2];
   ok('día 1: sumas correctas (sin contar lo anulado)',
-    d1.ag.ef_f === 2000 && d1.ag.tc_s === 8272 && d1.ag.n_s === 1 && d1.ag.pagos === 1350 && d1.ag.pagos_sin_recibo === 1 &&
+    d1.ag.ef_f === 2000 && d1.ag.tc_s === 8272 && d1.ag.n_s === 1 && d1.ag.n_cobros === 2 && d1.ag.pagos === 1350 && d1.ag.pagos_sin_recibo === 1 && d1.ag.aportes === 300 &&
     d1.ag.ent_dia === 0 && d1.ag.ent_cierre === 1200 && d1.anulados === 1 && d1.cierre_c === 2200 && d1.lote_c === 8272 &&
     d1.apertura_c === 1550 && d1.contifico.ef === 2000, d1);
   ok('día 2: guarda la diferencia de apertura y el cierre tardío', r.dias[1].quedo_antes_c === 1000 && r.dias[1].apertura_c === 800 && r.dias[1].tardio === true && r.dias[1].lote_c === null, r.dias[1]);
   ok('lista de cobros sin factura', r.sin_factura.length === 1 && r.sin_factura[0].monto_c === 8272 && r.sin_factura[0].por === 'Israel', r.sin_factura);
-  ok('entregas por quien recibe (sin la anulada)', r.entregas.length === 1 && r.entregas[0].recibe === 'Manuel' && r.entregas[0].monto_c === 1200, r.entregas);
+  ok('por persona de administración: lo que recibió (sin la anulada) y lo que puso', r.entregas.length === 1 && r.entregas[0].recibe === 'Manuel' && r.entregas[0].monto_c === 1200 && r.entregas[0].puso_c === 300, r.entregas);
 
   // --- cobro hoy, factura mañana (huésped que paga el hospedaje y pide una sola factura al salir) ---
   {

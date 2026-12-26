@@ -67,6 +67,12 @@ const { chromium } = require('playwright'); const fs=require('fs');
   await p.locator('.mov:has-text("$100.00") [data-tipo=anular]').click(); await pin('Anselmo'); await p.click('[data-act=okAnular]'); ok('anular sin motivo bloquea', /por qué se anula/.test(await T()));
   await p.fill('#f-detalle','monto equivocado'); await p.click('[data-act=okAnular]'); await p.waitForSelector('.aviso.ok'); await p.click('[data-act=fin]');
   ok('anulado visible con quién y por qué, y no suma', /anuló Anselmo: monto equivocado/.test(await LS()) && /Entregas a administración \$150\.00/.test(await LS()));
+  // ingreso de administración: entra al cajón y no es venta
+  await p.click('[data-tipo=aporte]'); await pin('Manuel'); await p.click('[data-act=okAporte]'); ok('ingreso sin monto bloquea', /cuánto entra al cajón/.test(await T()));
+  await p.fill('#f-monto','10'); await chip('recibe','Juan'); await p.click('[data-act=okAporte]'); await p.waitForSelector('.aviso.ok');
+  ok('ingreso guardado con quién lo puso', /Ingreso guardado: \$10.00 que puso Juan/.test(await T())); await p.click('[data-act=fin]');
+  ok('sale en Entradas como ingreso, aparte de las ventas', /De administración \$10\.00/.test(await LE()) && /Puso Juan/.test(await LE()) && /Ingreso Manuel/.test(await LE()) && !/Puso Juan/.test(await LS()));
+  ok('sube lo que debería haber en el cajón y se ve de dónde', /\+ De administración \$10\.00/.test(await CJ()) && /Debería haber en el cajón \$22\.00/.test(await CJ()), await CJ());
   await p.screenshot({path:'s1.png',fullPage:true});
   await p.click('[data-act=turnoSalir]'); ok('cambiar de persona quita las filas hasta el siguiente PIN', await p.locator('.rapida').count()===0 && /Empezar a anotar/.test(await T()));
   // cierre
@@ -79,7 +85,7 @@ const { chromium } = require('playwright'); const fs=require('fs');
   await p.fill('#f-monto','500'); await p.click('[data-act=okRetiro]'); ok('retiro mayor bloquea', /No puedes sacar más/.test(await T()));
   await p.fill('#f-monto','120'); await chip('recibe','Francisco'); await p.click('[data-act=okRetiro]');
   ok('resumen con quién recibe', /Queda para mañana \$21.25/.test(await T()) && /\$120\.00 · Francisco/.test(await T()));
-  ok('al cerrar ve la diferencia contra lo anotado', /Debería haber \$12\.00/.test(await T()) && /Sobran \$129\.25 frente a lo anotado/.test(await T())); await p.click('[data-act=okCerrar]'); await p.waitForSelector('.aviso.ok');
+  ok('al cerrar ve la diferencia contra lo anotado', /Debería haber \$22\.00/.test(await T()) && /Sobran \$119\.25 frente a lo anotado/.test(await T())); await p.click('[data-act=okCerrar]'); await p.waitForSelector('.aviso.ok');
   ok('cerrada', /Caja cerrada. Quedan \$21.25/.test(await T())); await p.click('[data-act=fin]');
   ok('cerrada hoy: sin botones para anotar ni anular', /Quedaron \$21.25/.test(await T()) && await p.locator('[data-tipo=anular],.rapida,[data-tipo=turno]').count()===0);
   // día siguiente
@@ -97,6 +103,7 @@ const { chromium } = require('playwright'); const fs=require('fs');
   ok('admin: sobrante de efectivo (ejemplo sembrado)', /sobran \$19.50 en efectivo frente a lo anotado/.test(A));
   ok('admin: pendientes de facturar por día; el que ya se marcó no sale', /2 cobro\(s\) sin factura por \$183.00/.test(A) && /Pendientes de facturar/.test(A) && !/Almuerzo, familia francesa/.test(A));
   ok('admin: entregas por persona', /Entregado a administración/.test(A) && /Francisco \$120.00/.test(A));
+  ok('admin: quien puso plata sale en neto (recibió menos puso)', /Juan · recibió \$0\.00 · puso \$10\.00 −\$10\.00/.test(A) && /Puso administración \$10\.00/.test(A), A.slice(A.indexOf('Entregado'),A.indexOf('Entregado')+300));
   ok('admin: gestión de PIN', /PIN de cada persona/.test(A) && await p.locator('[data-act=pinEdit]').count()===10);
   await p.screenshot({path:'s2.png',fullPage:true});
   await p.click('#tab-caja'); await p.click('#tab-admin'); ok('al salir de administración vuelve a pedir PIN', /Entra con tu PIN/.test(await T()));

@@ -1,5 +1,5 @@
 /* ---------- pasos: quién, PIN, datos, listo ---------- */
-const TIT={abrir:'Abrir caja',turno:'¿Quién va a anotar?',entrega:'Entrega a administración',cerrar:'Cerrar caja',anular:'Anular un movimiento',facturado:'Marcar como facturado',admin:'Administración'};
+const TIT={abrir:'Abrir caja',turno:'¿Quién va a anotar?',aporte:'Ingreso de administración',entrega:'Entrega a administración',cerrar:'Cerrar caja',anular:'Anular un movimiento',facturado:'Marcar como facturado',admin:'Administración'};
 function iniciar(tipo,id){
   flow={tipo,paso:'quien',p:null,pin:'',d:{id:id?Number(id):null},err:''};
   if(tipo==='admin'){ const adm=E.personas.filter(p=>p.rol==='admin'); if(adm.length===1) elegir(adm[0].id); }
@@ -30,6 +30,12 @@ function htmlFlow(){
       <div class="campo"><label for="f-pin1">PIN nuevo</label><input type="password" inputmode="numeric" maxlength="4" id="f-pin1" autocomplete="off" data-foco></div>
       <div class="campo"><label for="f-pin2">Repite el PIN</label><input type="password" inputmode="numeric" maxlength="4" id="f-pin2" autocomplete="off"></div>
       <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okPinNuevo">Crear mi PIN</button>`;
+  } else if(f.paso==='aporte'){
+    const rs=receptores(); if(f.d.recibe==null&&rs.length) f.d.recibe=rs[0].id;
+    c=`<p class="muted">Efectivo que entra al cajón y no es una venta: lo pone administración (sencillo, cambio, respaldo).</p>
+      <div class="campo"><label for="f-monto">¿Cuánto entra?</label><input class="monto num" type="text" inputmode="decimal" autocomplete="off" id="f-monto" placeholder="0.00" data-foco></div>
+      <div class="campo"><span class="lbl">¿Quién lo puso?</span>${chips('recibe',rs,f.d.recibe,o=>o.id,o=>o.nombre)}</div>
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okAporte">Guardar ingreso</button>`;
   } else if(f.paso==='entrega'){
     const rs=receptores(); if(f.d.recibe==null&&rs.length) f.d.recibe=rs[0].id;
     c=`<p class="muted">Efectivo que sale del cajón y no es un pago: lo recibe administración.</p>
@@ -165,6 +171,12 @@ document.addEventListener('click',async ev=>{
     ULTIMO={id:r.id,lista:'P',txt:`Guardado: ${que}, ${money(m)}, ${b.dataset.recibo==='si'?'con':'sin'} recibo.`};
     await refrescarSilencioso(); IRFIN='listaSalidas'; pintar(); $('#q-que').focus();
   }
+  else if(a==='okAporte'){
+    const m=cents($('#f-monto').value); if(!(m>0)) return avisa('Escribe cuánto entra al cajón.');
+    if(f.d.recibe==null) return avisa('Indica quién puso la plata.');
+    const r=await enviar(b,()=>API.mov(f.p.id,f.pin,{tipo:'aporte',monto_c:m,pone:f.d.recibe})); if(!r) return;
+    await refrescarSilencioso(); listo(`Ingreso guardado: ${money(m)} que puso ${persona(f.d.recibe).nombre}.`);
+  }
   else if(a==='okEntrega'){
     const m=cents($('#f-monto').value); if(!(m>0)) return avisa('Escribe cuánto sale del cajón.');
     if(f.d.recibe==null) return avisa('Indica quién recibe la plata.');
@@ -260,15 +272,15 @@ async function cargarAdmin(){
 // Las diferencias de cada día. Todo en centavos; null significa "todavía no se puede saber".
 function cuentas(d,modo){
   const a=d.ag, todos=modo==='todos', c=d.contifico, reg=d.reg||{ef:0,tc:0,tr:0}, pend=d.pend||{n:0,c:0};
-  const efAnot=a.ef_f+a.ef_s, tcAnot=a.tc_f+a.tc_s;
+  const efAnot=a.ef_f+a.ef_s, tcAnot=a.tc_f+a.tc_s, apo=a.aportes||0;
   const difAp=d.quedo_antes_c==null?null:d.apertura_c-d.quedo_antes_c;
-  const esperado=todos? d.apertura_c+efAnot-a.pagos-a.ent_dia : (c? d.apertura_c+c.ef+a.ef_s-a.pagos-a.ent_dia : null);
+  const esperado=todos? d.apertura_c+efAnot+apo-a.pagos-a.ent_dia : (c? d.apertura_c+c.ef+a.ef_s+apo-a.pagos-a.ent_dia : null);
   const difCaja=d.cerrada&&esperado!=null? d.cierre_c-esperado : null;
   const efVsCont=todos&&c? c.ef-a.ef_f-reg.ef : null;                       // facturado en Contífico que no se anotó (+) o anotado de más (−)
   const tcVsLote=todos&&d.cerrada&&d.lote_c!=null? d.lote_c-tcAnot : null;   // lote contra lo anotado
   const tcVsCont=todos&&c? c.tc-a.tc_f-reg.tc : null;                       // lo mismo que efVsCont, con tarjeta
   const tcSinExp=d.cerrada&&d.lote_c!=null&&c? d.lote_c-(c.tc-reg.tc)-a.tc_s : null;  // lote sin factura ni explicación
-  return {efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,tcVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre};
+  return {efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,tcVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre,aportes:apo};
 }
 function alertas(d,x,hoy){
   const f=diaCorto(d.fecha), at=[], ab=Math.abs;
@@ -291,20 +303,22 @@ function htmlAdmin(){
   if(!ADM.data) return `<div class="panel"><p class="${ADM.err?'aviso bad':'muted'}">${esc(ADM.err||'Cargando…')}</p>${ADM.err?'<button class="btn" data-act="admRecargar">Reintentar</button>':''}</div>`;
   const D=ADM.data, filas=D.dias.map(d=>({d,x:cuentas(d,D.modo)}));
   const at=filas.flatMap(({d,x})=>alertas(d,x,D.hoy));
-  const totEnt=D.entregas.reduce((a,e)=>a+e.monto_c,0);
+  const totEnt=D.entregas.reduce((a,e)=>a+e.monto_c-(e.puso_c||0),0), hayPuso=D.entregas.some(e=>e.puso_c);   // neto: lo que recibió administración menos lo que puso
   const v=(x,cls)=>x==null?'<b class="muted">Pendiente</b>':`<b class="num ${cls||''}">${money(x)}</b>`;
   const sem=(x,tol)=>x==null?'':(Math.abs(x)>tol?'bad':'ok');
   let h=`<div class="panel"><div class="fila"><h2>Lo que necesita tu atención</h2><span class="fila"><button class="btn sm" data-act="admRecargar">Actualizar</button><button class="btn sm" data-act="admSalir">Salir</button></span></div>
     <p class="muted small">Últimos 14 días. El cajero no ve esta pantalla ni las diferencias.</p>
     ${at.length?`<ul class="at">${at.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p class="aviso ok">Nada pendiente.</p>'}</div>
     <div class="panel"><div class="fila"><h2>Entregado a administración</h2><b class="num" style="font-family:var(--font-d);font-size:1.4rem">${money(totEnt)}</b></div>
-    ${D.entregas.length?`<dl class="resumen num">${D.entregas.map(e=>`<dt>${esc(e.recibe)}</dt><dd>${money(e.monto_c)}</dd>`).join('')}</dl>`:'<p class="muted">Sin entregas en estos días.</p>'}</div>
+    ${hayPuso?'<p class="muted small">Neto: lo que cada uno recibió del cajón menos lo que puso.</p>':''}
+    ${D.entregas.length?`<dl class="resumen num">${D.entregas.map(e=>`<dt>${esc(e.recibe)}${e.puso_c?` <span class="muted small">· recibió ${money(e.monto_c)} · puso ${money(e.puso_c)}</span>`:''}</dt><dd>${money(e.monto_c-(e.puso_c||0))}</dd>`).join('')}</dl>`:'<p class="muted">Sin entregas en estos días.</p>'}</div>
     <div class="panel"><h2>Pendientes de facturar</h2>${D.sin_factura.length?'<div>'+D.sin_factura.map(m=>`<div class="mov f"><span class="muted num small">${esc(diaCorto(m.fecha))}</span><span class="q">${esc(m.detalle)}</span><span class="m num q">${money(m.monto_c)}</span><span class="d">${esc(m.forma)} · ${esc(m.motivo||'')} · anotó ${esc(m.por)} a las ${hora(m.hora)}</span></div>`).join('')+'</div>':'<p class="muted">No hay cobros pendientes de facturar.</p>'}</div>`;
   h+=filas.map(({d,x})=>`<div class="panel dia"><div class="fila"><h3>${esc(diaLargo(d.fecha))}</h3><span class="pill ${d.cerrada?'off':'on'}">${d.cerrada?'Cerrada por '+esc(d.cerrada_por):'Abierta'}</span></div>
       <div class="kv">
         <div><span>Abrió ${esc(d.abierta_por)} con</span>${v(d.apertura_c)}</div>
         <div><span>Efectivo anotado</span>${v(x.efAnot)}</div>
         <div><span>Pagos desde el cajón</span>${v(d.ag.pagos)}</div>
+        ${x.aportes?`<div><span>Puso administración</span>${v(x.aportes)}</div>`:''}
         <div><span>Entregas a administración</span>${v(x.entregas)}</div>
         <div><span>Contado al cierre</span>${v(d.cierre_c)}</div>
         <div><span>Diferencia de efectivo</span>${v(x.difCaja,sem(x.difCaja,TOL_EF))}</div>

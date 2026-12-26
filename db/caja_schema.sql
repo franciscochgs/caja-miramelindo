@@ -42,7 +42,9 @@ create table caja.jornadas (
 create table caja.movimientos (
   id bigint generated always as identity primary key,
   jornada_id bigint not null references caja.jornadas,
-  tipo text not null check (tipo in ('cobro','pago','entrega')),
+  -- cobro: venta que entra. pago: sale del cajón para pagar algo. entrega: sale para administración.
+  -- aporte: plata que administración mete al cajón (sencillo, cambio, respaldo); no es una venta.
+  tipo text not null check (tipo in ('cobro','pago','entrega','aporte')),
   monto_c integer not null check (monto_c > 0),
   por smallint not null references caja.personas,
   creado_at timestamptz not null default now(),
@@ -52,11 +54,11 @@ create table caja.movimientos (
   concepto text,
   recibo boolean,
   detalle text not null default '',
-  recibe smallint references caja.personas,
+  recibe smallint references caja.personas,   -- la persona de administración: quien recibe la entrega o quien puso el aporte
   al_cierre boolean not null default false,
   check (tipo <> 'cobro' or (forma is not null and facturado is not null)),
   check (tipo <> 'pago' or (concepto is not null and recibo is not null)),
-  check (tipo <> 'entrega' or recibe is not null)
+  check (tipo not in ('entrega','aporte') or recibe is not null)
 );
 create index movimientos_jornada on caja.movimientos (jornada_id);
 
@@ -375,7 +377,7 @@ begin
   return jsonb_build_object('ok', true, 'jornada', v_id, 'apertura_c', v_total);
 end $$;
 
--- Registra un cobro, un pago o una entrega en la caja abierta. Se guarda en el momento.
+-- Registra un cobro, un pago, una entrega o un aporte de administración en la caja abierta. Se guarda en el momento.
 create function public.caja_mov(p_llave text, p_persona integer, p_pin text, p_datos jsonb) returns jsonb
 language plpgsql security definer set search_path = caja, pg_temp as $$
 declare e jsonb; j caja.jornadas; v_tipo text := p_datos->>'tipo'; v_monto integer := caja._int(p_datos->>'monto_c');
@@ -435,6 +437,15 @@ begin
     end if;
     insert into caja.movimientos (jornada_id, tipo, monto_c, por, recibe, detalle)
       values (j.id, 'entrega', v_monto, p_persona, v_recibe, v_detalle) returning id into v_id;
+
+  elsif v_tipo = 'aporte' then
+    v_recibe := caja._int(p_datos->>'pone');
+    if v_recibe is null or not exists (
+      select 1 from caja.personas where id = v_recibe and activo and recibe_entregas) then
+      return caja._err('pone', 'Indica quién puso la plata.');
+    end if;
+    insert into caja.movimientos (jornada_id, tipo, monto_c, por, recibe, detalle)
+      values (j.id, 'aporte', v_monto, p_persona, v_recibe, v_detalle) returning id into v_id;
 
   else
     return caja._err('tipo', 'Tipo de movimiento no válido.');
@@ -550,6 +561,7 @@ begin
           'n_cobros', count(*) filter (where m.tipo='cobro'),
           'pagos', coalesce(sum(m.monto_c) filter (where m.tipo='pago'), 0),
           'pagos_sin_recibo', count(*) filter (where m.tipo='pago' and not m.recibo),
+          'aportes', coalesce(sum(m.monto_c) filter (where m.tipo='aporte'), 0),
           'ent_dia', coalesce(sum(m.monto_c) filter (where m.tipo='entrega' and not m.al_cierre), 0),
           'ent_cierre', coalesce(sum(m.monto_c) filter (where m.tipo='entrega' and m.al_cierre), 0))
         from caja.movimientos m
@@ -587,11 +599,14 @@ begin
     and not exists (select 1 from caja.anulaciones a where a.mov_id = m.id)
     and not exists (select 1 from caja.facturaciones f where f.mov_id = m.id);
 
-  select coalesce(jsonb_agg(jsonb_build_object('recibe', x.nombre, 'monto_c', x.total) order by x.nombre), '[]'::jsonb)
+  -- Por cada persona de administración: lo que recibió del cajón y lo que puso en el cajón.
+  select coalesce(jsonb_agg(jsonb_build_object('recibe', x.nombre, 'monto_c', x.total, 'puso_c', x.puso) order by x.nombre), '[]'::jsonb)
   into v_ent
-  from (select pr.nombre, sum(m.monto_c) as total
+  from (select pr.nombre,
+               coalesce(sum(m.monto_c) filter (where m.tipo = 'entrega'), 0) as total,
+               coalesce(sum(m.monto_c) filter (where m.tipo = 'aporte'), 0) as puso
         from caja.movimientos m join caja.jornadas j on j.id = m.jornada_id join caja.personas pr on pr.id = m.recibe
-        where m.tipo = 'entrega' and j.fecha between p_desde and p_hasta
+        where m.tipo in ('entrega','aporte') and j.fecha between p_desde and p_hasta
           and not exists (select 1 from caja.anulaciones a where a.mov_id = m.id)
         group by pr.nombre) x;
 

@@ -125,6 +125,7 @@ function demo(){
       else if(d.tipo==='pago'){ if(!d.concepto) return fallo('concepto','Elige qué se pagó.'); if(PIDE_DETALLE.includes(d.concepto)&&!m.detalle) return fallo('detalle','Escribe a quién o para qué fue el pago.'); if(typeof d.recibo!=='boolean') return fallo('recibo','Indica si te dieron recibo.');
         Object.assign(m,{concepto:d.concepto,recibo:d.recibo}); }
       else if(d.tipo==='entrega'){ const r=PERS.find(q=>q.id===d.recibe&&q.recibe); if(!r) return fallo('recibe','Indica quién recibe la plata.'); m.recibe=r.nombre; }
+      else if(d.tipo==='aporte'){ const r=PERS.find(q=>q.id===d.pone&&q.recibe); if(!r) return fallo('pone','Indica quién puso la plata.'); m.recibe=r.nombre; }
       else return fallo('tipo','Tipo de movimiento no válido.');
       S.movs.push(m); guardar(); return {ok:true,id:m.id};
     },
@@ -162,15 +163,15 @@ function demo(){
           cerrada:!!j.cerrada_at,cerrada_por:j.cerrada_por||null,cerrada_at:j.cerrada_at||null,cierre_c:j.cierre_c??null,lote_c:j.lote_c??null,tardio:!!j.tardio,
           ag:{ef_f:co('Efectivo',true),ef_s:co('Efectivo',false),tc_f:co('Tarjeta',true),tc_s:co('Tarjeta',false),tr_f:co('Transferencia',true),tr_s:co('Transferencia',false),
             n_s:v.filter(m=>m.tipo==='cobro'&&!m.facturado).length,n_cobros:v.filter(m=>m.tipo==='cobro').length,
-            pagos:s(v,m=>m.tipo==='pago'),pagos_sin_recibo:v.filter(m=>m.tipo==='pago'&&!m.recibo).length,
+            pagos:s(v,m=>m.tipo==='pago'),pagos_sin_recibo:v.filter(m=>m.tipo==='pago'&&!m.recibo).length,aportes:s(v,m=>m.tipo==='aporte'),
             ent_dia:s(v,m=>m.tipo==='entrega'&&!m.al_cierre),ent_cierre:s(v,m=>m.tipo==='entrega'&&m.al_cierre)},
           anulados:S.movs.filter(m=>m.jid===j.id&&m.anulado).length,contifico:S.contifico[j.fecha]||null,
           pend:{n:v.filter(sinFacturar).length,c:s(v,sinFacturar)},
           reg:Object.fromEntries([['ef','Efectivo'],['tc','Tarjeta'],['tr','Transferencia']].map(([k,f])=>[k,s(S.movs,m=>!m.anulado&&m.fact_desp&&m.fact_desp.fecha===j.fecha&&m.forma===f)]))};}).sort((a,b)=>a.fecha<b.fecha?1:-1);
       const ids=new Set(js.map(j=>j.id));
       const sin=pendientes().reverse();
-      const ent={}; S.movs.filter(m=>ids.has(m.jid)&&m.tipo==='entrega'&&!m.anulado).forEach(m=>ent[m.recibe]=(ent[m.recibe]||0)+m.monto_c);
-      return {ok:true,hoy:hoy(),modo:'todos',dias,sin_factura:sin,entregas:Object.keys(ent).sort().map(k=>({recibe:k,monto_c:ent[k]}))};
+      const ent={}; S.movs.filter(m=>ids.has(m.jid)&&(m.tipo==='entrega'||m.tipo==='aporte')&&!m.anulado).forEach(m=>{ const e=ent[m.recibe]||(ent[m.recibe]={monto_c:0,puso_c:0}); e[m.tipo==='entrega'?'monto_c':'puso_c']+=m.monto_c; });
+      return {ok:true,hoy:hoy(),modo:'todos',dias,sin_factura:sin,entregas:Object.keys(ent).sort().map(k=>({recibe:k,...ent[k]}))};
     },
     demoReset(){ semilla(); guardar(); },
     demoDia(){ S.offset=(S.offset||0)+1; guardar(); }
@@ -253,6 +254,7 @@ function htmlCaja(){
              :`<button class="btn pri big" data-act="flow" data-tipo="turno">Empezar a anotar<span>Te pide tu PIN una sola vez</span></button>`}
       ${htmlCajon()}
       <div class="acciones">
+        <button class="btn big" data-act="flow" data-tipo="aporte">Ingreso<span>Entra plata de administración</span></button>
         <button class="btn big" data-act="flow" data-tipo="entrega">Entrega<span>Sale plata para administración</span></button>
         <button class="btn big ${TURNO?'pri':''}" data-act="flow" data-tipo="cerrar">Cerrar caja<span>Al terminar el día</span></button>
       </div></div>`+htmlPend()+htmlMovs(true);
@@ -280,33 +282,35 @@ function htmlPend(){
     <div>${P.map(m=>`<div class="mov f"><span class="muted num small">${esc(diaCorto(m.fecha))}</span><span class="q">${esc(m.detalle)}</span><span class="m num q">${money(m.monto_c)}</span>
       <span class="d">${esc(m.forma)} · ${esc((m.motivo||'').toLowerCase())} · anotó ${esc(m.por)} · <button class="btn link" data-act="flow" data-tipo="facturado" data-id="${m.id}">Ya se facturó</button></span></div>`).join('')}</div></div>`;
 }
-// Lo que debería haber en el cajón según lo anotado: con lo que se abrió, más el efectivo que entró, menos lo que salió.
+// Lo que debería haber en el cajón según lo anotado: con lo que se abrió, más el efectivo que entró (ventas y lo que puso administración), menos lo que salió.
 function cajon(){
   const j=E.jornada; if(!j||j.apertura_c==null||E.modo!=='todos') return null;
   const v=E.movs.filter(m=>!m.anulado), s=f=>v.filter(f).reduce((a,m)=>a+m.monto_c,0);
-  const ef=s(m=>m.tipo==='cobro'&&m.forma==='Efectivo'), pg=s(m=>m.tipo==='pago'), en=s(m=>m.tipo==='entrega'&&!m.al_cierre);
-  return {ap:j.apertura_c,ef,pg,en,debe:j.apertura_c+ef-pg-en};
+  const ef=s(m=>m.tipo==='cobro'&&m.forma==='Efectivo'), ad=s(m=>m.tipo==='aporte'), pg=s(m=>m.tipo==='pago'), en=s(m=>m.tipo==='entrega'&&!m.al_cierre);
+  return {ap:j.apertura_c,ef,ad,pg,en,debe:j.apertura_c+ef+ad-pg-en};
 }
 function htmlCajon(){
   const c=cajon(); if(!c) return '';
-  return `<div class="cajon" id="cajon"><dl class="mini num"><div><dt>Se abrió con</dt><dd>${money(c.ap)}</dd></div><div><dt>+ Efectivo que entró</dt><dd>${money(c.ef)}</dd></div><div><dt>− Pagos</dt><dd>${money(c.pg)}</dd></div><div><dt>− Entregas</dt><dd>${money(c.en)}</dd></div></dl>
+  return `<div class="cajon" id="cajon"><dl class="mini num"><div><dt>Se abrió con</dt><dd>${money(c.ap)}</dd></div><div><dt>+ Efectivo que entró</dt><dd>${money(c.ef)}</dd></div>${c.ad?`<div><dt>+ De administración</dt><dd>${money(c.ad)}</dd></div>`:''}<div><dt>− Pagos</dt><dd>${money(c.pg)}</dd></div><div><dt>− Entregas</dt><dd>${money(c.en)}</dd></div></dl>
     <div class="fila"><span><b>Debería haber en el cajón</b></span><b class="num tot">${money(c.debe)}</b></div></div>`;
 }
 function tituloMov(m){
   if(m.tipo==='pago') return esc(m.detalle||m.concepto);
   if(m.tipo==='cobro') return 'Cobro en '+esc(m.forma.toLowerCase())+(m.detalle?' · '+esc(m.detalle):'');
+  if(m.tipo==='aporte') return 'Puso '+esc(m.recibe)+(m.detalle?' · '+esc(m.detalle):'');
   return 'Entrega a '+esc(m.recibe)+(m.al_cierre?' (al cerrar)':'');
 }
 // Dos listas, como en la hoja: lo que entró y lo que salió, con sus totales al día.
 function htmlMovs(editable){
   const viv=E.movs.filter(m=>!m.anulado), s=f=>viv.filter(f).reduce((a,m)=>a+m.monto_c,0);
   const orden=(a,b)=>a.hora<b.hora?-1:a.hora>b.hora?1:a.id-b.id;   // lo primero arriba, lo nuevo al final
-  const ent=E.movs.filter(m=>m.tipo==='cobro').sort(orden), sal=E.movs.filter(m=>m.tipo!=='cobro').sort(orden);
+  const entra=m=>m.tipo==='cobro'||m.tipo==='aporte';
+  const ent=E.movs.filter(entra).sort(orden), sal=E.movs.filter(m=>!entra(m)).sort(orden);
   const ef=s(m=>m.tipo==='cobro'&&m.forma==='Efectivo'), tc=s(m=>m.tipo==='cobro'&&m.forma==='Tarjeta'), tr=s(m=>m.tipo==='cobro'&&m.forma==='Transferencia');
-  const pg=s(m=>m.tipo==='pago'), en=s(m=>m.tipo==='entrega');
+  const pg=s(m=>m.tipo==='pago'), en=s(m=>m.tipo==='entrega'), ad=s(m=>m.tipo==='aporte');
   const fila=m=>{
     const tit=m.tipo==='cobro'? esc(m.forma)+(m.detalle?' · '+esc(m.detalle):'') : tituloMov(m);
-    const tags=(m.anulado?'<span class="tag nulo">Anulado</span> ':'')+(m.tipo==='cobro'?(!m.facturado&&!m.anulado?(m.facturado_despues?'<span class="tag cobro">Facturado después</span> ':'<span class="tag sinf">Sin factura</span> '):''):`<span class="tag ${m.tipo}">${m.tipo==='pago'?'Pago':'Entrega'}</span> `);
+    const tags=(m.anulado?'<span class="tag nulo">Anulado</span> ':'')+(m.tipo==='cobro'?(!m.facturado&&!m.anulado?(m.facturado_despues?'<span class="tag cobro">Facturado después</span> ':'<span class="tag sinf">Sin factura</span> '):''):`<span class="tag ${m.tipo}">${m.tipo==='pago'?'Pago':m.tipo==='aporte'?'Ingreso':'Entrega'}</span> `);
     const extra=m.tipo==='pago'?(m.detalle&&m.concepto!=='Otro'?' · '+esc(m.concepto.toLowerCase()):'')+(m.recibo?' · con recibo':' · sin recibo'):(m.tipo==='cobro'&&!m.facturado?' · '+esc((m.motivo||'').toLowerCase()):'');
     return `<div class="mov ${m.anulado?'nulo':''} ${ULTIMO&&ULTIMO.id===m.id?'nueva':''}"><span class="muted num">${hora(m.hora)}</span><span class="q">${tit}</span><span class="m num q">${money(m.monto_c)}</span>
       <span class="d">${tags}${esc(m.por)}${extra}${m.anulado?' · anuló '+esc(m.anulado.por)+': '+esc(m.anulado.motivo):''}
@@ -331,8 +335,8 @@ function htmlMovs(editable){
       <div class="ops"><button type="button" class="btn" data-act="qPago" data-recibo="si">Con recibo</button><button type="button" class="btn" data-act="qPago" data-recibo="no">Sin recibo</button></div>
       <p class="err" id="q-errP"></p>${hecho('P')}</form>`;
   return `<div class="listas">
-    <div class="panel" id="listaEntradas"><div class="fila"><h2>Entradas</h2><b class="num tot">${money(ef+tc+tr)}</b></div>
-      ${mini([['Efectivo',ef],['Tarjeta',tc],['Transferencia',tr]])}
+    <div class="panel" id="listaEntradas"><div class="fila"><h2>Entradas</h2><b class="num tot">${money(ef+tc+tr+ad)}</b></div>
+      ${mini([['Efectivo',ef],['Tarjeta',tc],['Transferencia',tr],...(ad?[['De administración',ad]]:[])])}
       ${ent.length?'<div class="filas">'+ent.map(fila).join('')+'</div>':'<p class="muted">Todavía no hay entradas.</p>'}${filaCobro}</div>
     <div class="panel" id="listaSalidas"><div class="fila"><h2>Salidas</h2><b class="num tot">${money(pg+en)}</b></div>
       ${mini([['Pagos',pg],['Entregas a administración',en]])}
