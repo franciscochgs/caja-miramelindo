@@ -83,8 +83,9 @@ p{margin:0}
 .pill.on{background:var(--accent-soft);color:var(--accent)} .pill.off{background:var(--neutro-soft);color:var(--muted)} .pill.late{background:var(--bad-soft);color:var(--bad)}
 .fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 #turno{gap:8px 14px;color:var(--muted)} #turno b{color:var(--ink)}
-/* "Empezar a anotar": botón compacto en el mismo lugar donde después aparece "Anotando ahora", no una franja a todo el ancho. */
-.btn.big[data-tipo=turno]{min-height:52px;padding:7px 18px 7px 14px;font-size:1rem;column-gap:10px}
+/* "Empezar a anotar": botón compacto, lo primero a la izquierda, en azul suave con borde para que no se confunda con los bloques azules. */
+.btn.big[data-tipo=turno]{min-height:52px;padding:7px 18px 7px 14px;font-size:1rem;column-gap:10px;order:-1;background:var(--accent-soft);border:1.5px solid var(--accent);color:var(--accent)}
+@media (hover:hover){.btn.big[data-tipo=turno]:hover{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}}
 .btn.big[data-tipo=turno]::before{width:20px;height:20px}
 .btn.big[data-tipo=turno] span{font-size:.8rem}
 @media (min-width:760px){
@@ -92,7 +93,9 @@ p{margin:0}
   .panel:has(> .estado) > *{grid-column:1 / -1}
   .panel:has(> .estado) > .estado{grid-column:1}
   .panel:has(> .estado) > #turno{grid-column:2;grid-row:1;justify-content:flex-end}
-  .panel:has(> .estado) > .btn.big[data-tipo=turno]{grid-column:2;grid-row:1;justify-self:end}
+  .panel:has(> .btn.big[data-tipo=turno]){grid-template-columns:auto minmax(0,1fr)}
+  .panel:has(> .btn.big[data-tipo=turno]) > .btn.big[data-tipo=turno]{grid-column:1;grid-row:1;justify-self:start}
+  .panel:has(> .btn.big[data-tipo=turno]) > .estado{grid-column:2;grid-row:1}
 }
 
 /* ---------- resumen del efectivo ---------- */
