@@ -27,6 +27,7 @@ Caja diaria del Hotel Spa Miramelindo. Se usa en **https://caja.miramelindo.com*
 3. `sh deploy/publicar.sh` para armar los archivos de publicación.
 4. Probar esos mismos archivos: `cd deploy && python3 build.py https://caja.test anon-key dist-test && cd ../app && DIST=../deploy/dist-test node t_real.js`
 5. Subir a `main`.
+6. Comprobar que lo publicado es lo armado: las huellas SHA-1 que imprime `publicar.sh` tienen que ser las mismas de `/`, `/app1.js` y `/app2.js` en caja.miramelindo.com.
 
 ## Reglas del sistema
 
