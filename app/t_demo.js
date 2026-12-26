@@ -97,7 +97,7 @@ const { chromium } = require('playwright'); const fs=require('fs');
   ok('admin: sobrante de efectivo (ejemplo sembrado)', /sobran \$19.50 en efectivo frente a lo anotado/.test(A));
   ok('admin: pendientes de facturar por día; el que ya se marcó no sale', /2 cobro\(s\) sin factura por \$183.00/.test(A) && /Pendientes de facturar/.test(A) && !/Almuerzo, familia francesa/.test(A));
   ok('admin: entregas por persona', /Entregado a administración/.test(A) && /Francisco \$120.00/.test(A));
-  ok('admin: gestión de PIN', /PIN de cada persona/.test(A) && await p.locator('[data-act=pinEdit]').count()===9);
+  ok('admin: gestión de PIN', /PIN de cada persona/.test(A) && await p.locator('[data-act=pinEdit]').count()===10);
   await p.screenshot({path:'s2.png',fullPage:true});
   await p.click('#tab-caja'); await p.click('#tab-admin'); ok('al salir de administración vuelve a pedir PIN', /Entra con tu PIN/.test(await T()));
   // jornada sin cerrar

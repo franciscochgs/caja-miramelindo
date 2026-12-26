@@ -36,7 +36,7 @@ const lanza = async (db, sql) => { try { await db.exec(sql); return false; } cat
   r = await rpc(db, 'caja_estado', { p_llave: 'mala' });
   ok('llave incorrecta: no deja ver nada', r.ok === false && r.codigo === 'llave', r);
   r = await rpc(db, 'caja_estado', { p_llave: L });
-  ok('estado inicial: nueva, 9 personas, modo todos', r.ok && r.estado === 'nueva' && r.personas.length === 9 && r.modo === 'todos' && r.personas.every(p => !p.tiene_pin), r);
+  ok('estado inicial: nueva, 10 personas (reciben: Manuel, Juan, Francisco, Patricia), modo todos', r.ok && r.estado === 'nueva' && r.personas.length === 10 && r.personas.filter(p => p.recibe).map(p => p.nombre).join() === 'Manuel,Juan,Francisco,Patricia' && r.modo === 'todos' && r.personas.every(p => !p.tiene_pin), r);
   r = await rpc(db, 'caja_verificar', { p_llave: L, p_persona: P.Israel, p_pin: '11' });
   ok('sin PIN todavía: avisa', r.codigo === 'sin_pin', r);
   r = await rpc(db, 'caja_crear_pin', { p_llave: L, p_persona: P.Israel, p_pin_nuevo: '11' });

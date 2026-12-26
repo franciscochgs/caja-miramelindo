@@ -628,12 +628,13 @@ insert into caja.personas (nombre, rol, recibe_entregas) values
   ('Manuel', 'cajero', true),
   ('Israel', 'cajero', false),
   ('Anselmo', 'cajero', false),
-  ('Juan', 'cajero', false),
+  ('Juan', 'cajero', true),
   ('Francisco', 'admin', true),
   ('Mariana', 'cajero', false),
   ('María', 'cajero', false),
   ('Carla', 'cajero', false),
-  ('Karina', 'cajero', false);
+  ('Karina', 'cajero', false),
+  ('Patricia', 'cajero', true);
 insert into caja.config (clave, valor) values ('cobros_modo', '"todos"');
 -- La clave del local la crea el dueño desde la app la primera vez que la abre (caja_crear_llave). A mano sería:
 --   insert into caja.config values ('llave', jsonb_build_object('salt', <salt>, 'hash', caja._hash(<salt>, <llave>)));

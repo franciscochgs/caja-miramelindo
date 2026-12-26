@@ -321,7 +321,7 @@ function remoto(){
 /* ---------- modo demostración: las mismas reglas, con datos de ejemplo en este navegador ---------- */
 function demo(){
   const KEY='caja-demo-v2', pinDe=x=>x.rol==='admin'?'1234':'12';
-  const PERS=[{id:1,nombre:'Manuel',rol:'cajero',recibe:true},{id:2,nombre:'Israel',rol:'cajero',recibe:false},{id:3,nombre:'Anselmo',rol:'cajero',recibe:false},{id:4,nombre:'Juan',rol:'cajero',recibe:false},{id:5,nombre:'Francisco',rol:'admin',recibe:true},{id:6,nombre:'Mariana',rol:'cajero',recibe:false},{id:7,nombre:'María',rol:'cajero',recibe:false},{id:8,nombre:'Carla',rol:'cajero',recibe:false},{id:9,nombre:'Karina',rol:'cajero',recibe:false}];
+  const PERS=[{id:1,nombre:'Manuel',rol:'cajero',recibe:true},{id:2,nombre:'Israel',rol:'cajero',recibe:false},{id:3,nombre:'Anselmo',rol:'cajero',recibe:false},{id:4,nombre:'Juan',rol:'cajero',recibe:true},{id:5,nombre:'Francisco',rol:'admin',recibe:true},{id:6,nombre:'Mariana',rol:'cajero',recibe:false},{id:7,nombre:'María',rol:'cajero',recibe:false},{id:8,nombre:'Carla',rol:'cajero',recibe:false},{id:9,nombre:'Karina',rol:'cajero',recibe:false},{id:10,nombre:'Patricia',rol:'cajero',recibe:true}];
   const nom=id=>(PERS.find(p=>p.id===id)||{}).nombre;
   let S;
   const ahora=()=>new Date(Date.now()+(S.offset||0)*864e5);
