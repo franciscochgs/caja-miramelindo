@@ -29,6 +29,14 @@ Caja diaria del Hotel Spa Miramelindo. Se usa en **https://caja.miramelindo.com*
 5. Subir a `main`.
 6. Comprobar que lo publicado es lo armado: las huellas SHA-1 que imprime `publicar.sh` tienen que ser las mismas de `/`, `/app1.js` y `/app2.js` en caja.miramelindo.com.
 
+## Diseño visual
+
+- Todo el aspecto vive en el bloque `<style>` de `app/index.html`. Los colores, tipografías y radios están en variables al inicio (`--accent`, `--bg`, `--font-t`, `--font-b`…).
+- Paleta: azul mate `#0B4066` sobre marfil `#F6F6F2`; rojo mate `#B44740` solo para lo que pide atención (descuadres, errores, pendientes).
+- Tipografías: Fraunces 600 para títulos; DM Sans para todo lo demás, con números tabulares.
+- Los iconos (estilo Lucide) se ponen desde el CSS con `::before`, según los atributos que ya tienen los botones (`data-tipo`, `data-forma`, `data-recibo`). No hay que tocar el contenido de la página para cambiarlos.
+- El icono del encabezado es provisional (`--ib-caja`).
+
 ## Reglas del sistema
 
 - El dinero se guarda en centavos. El día de caja cambia a las 4 a. m. (hora de Ecuador).
