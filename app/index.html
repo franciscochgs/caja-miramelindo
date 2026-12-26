@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caja Miramelindo</title>
+<meta name="claude:search" content="Caja diaria del Hotel Spa Miramelindo. El cajero abre la caja contando el efectivo, anota cobros, pagos y entregas a administración con su PIN, y cierra con un conteo a ciegas y el lote Datafast. Administración ve las diferencias contra Contífico, los cobros sin factura y gestiona los PIN. Arqueo de caja, cierre de caja, caja chica.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: una sola columna angosta para el cajero, botones grandes; administración usa fichas por día. */
+:root{
+  --bg:#f2f6f3; --surface:#ffffff; --ink:#15231e; --muted:#586a62; --line:#d3ddd7;
+  --accent:#0f6b55; --accent-ink:#ffffff; --accent-soft:#dcefe8;
+  --warn:#8f5200; --warn-soft:#fbefd9; --bad:#b3261e; --bad-soft:#fbe4e2; --ok:#17633a; --ok-soft:#ddf1e4;
+  --font-d:'Space Grotesk','Segoe UI',system-ui,sans-serif; --font-b:'Inter','Segoe UI',system-ui,sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0e1412; --surface:#17201d; --ink:#e6efea; --muted:#9bada5; --line:#2a3832;
+  --accent:#4cc2a0; --accent-ink:#06201a; --accent-soft:#15332a;
+  --warn:#f0b35a; --warn-soft:#382b12; --bad:#ff8f86; --bad-soft:#3c1a18; --ok:#7dd69c; --ok-soft:#14301f; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0e1412; --surface:#17201d; --ink:#e6efea; --muted:#9bada5; --line:#2a3832;
+  --accent:#4cc2a0; --accent-ink:#06201a; --accent-soft:#15332a;
+  --warn:#f0b35a; --warn-soft:#382b12; --bad:#ff8f86; --bad-soft:#3c1a18; --ok:#7dd69c; --ok-soft:#14301f; color-scheme:dark }
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0}
+img{max-width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-b);font-size:16px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.estrecho{max-width:720px;width:100%;margin-inline:auto}
+.listas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}
+.tot{font-family:var(--font-d);font-size:1.4rem}
+.cajon{display:flex;flex-direction:column;gap:10px;background:var(--bg);border-radius:12px;padding:12px 14px}
+.cajon .mini{border:0;padding:0}
+.mini{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.mini dt{color:var(--muted);font-size:.8rem} .mini dd{margin:0;font-weight:600}
+#vista{display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--font-d);font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:1.5rem} h2{font-size:1.25rem} h3{font-size:1rem}
+p{margin:0}
+.muted{color:var(--muted)} .small{font-size:.875rem}
+.num{font-variant-numeric:tabular-nums}
+.head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px}
+.tabs button{border:0;background:none;color:var(--muted);font:inherit;font-weight:500;padding:8px 14px;border-radius:999px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.demo{background:var(--warn-soft);color:var(--warn);border-radius:var(--r);padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;font-size:.9rem}
+.demo div{min-width:0;flex:1 1 260px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.estado{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-weight:600;font-size:.875rem}
+.pill.on{background:var(--ok-soft);color:var(--ok)} .pill.off{background:var(--line);color:var(--ink)} .pill.late{background:var(--bad-soft);color:var(--bad)}
+.acciones{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media (max-width:560px){.acciones{grid-template-columns:1fr}}
+button{font-family:inherit}
+.btn{min-height:56px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:1rem;font-weight:600;padding:10px 16px;cursor:pointer;text-align:center}
+.btn:hover{border-color:var(--accent)}
+.btn[disabled]{opacity:.55;cursor:progress}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.big{min-height:92px;font-size:1.1rem;display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center}
+.btn.big span{font-weight:400;font-size:.85rem;opacity:.85}
+.btn.link{min-height:0;border:0;background:none;color:var(--accent);padding:4px 0;font-weight:600;text-decoration:underline}
+.btn.sm{min-height:40px;font-size:.9rem;padding:6px 12px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;font-size:.95rem;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.campo{display:flex;flex-direction:column;gap:6px}
+.bloque{display:flex;flex-direction:column;gap:14px}
+label,.lbl{font-weight:600;display:block}
+input[type=text],input[type=number],input[type=password]{width:100%;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:1.1rem;padding:8px 14px}
+input.monto{font-family:var(--font-d);font-size:1.6rem;font-weight:600}
+.err{color:var(--bad);font-weight:600;min-height:1.4em}
+.pin{display:flex;gap:12px;justify-content:center}
+.pin i{width:18px;height:18px;border-radius:50%;border:2px solid var(--muted)} .pin i.f{background:var(--accent);border-color:var(--accent)}
+.teclas{display:grid;grid-template-columns:repeat(3,minmax(0,88px));gap:10px;justify-content:center}
+.teclas .btn{font-family:var(--font-d);font-size:1.4rem}
+.den{display:grid;grid-template-columns:64px 44px minmax(0,1fr) 44px 84px;gap:8px;align-items:center}
+.den b{font-family:var(--font-d)} .den .sub{text-align:right;color:var(--muted)}
+.den input{min-height:44px;text-align:center;padding:4px}
+.den .btn{min-height:44px;padding:0;font-size:1.2rem}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:12px}
+.total b{font-family:var(--font-d);font-size:1.6rem}
+.mov{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.mov:first-of-type{border-top:0}
+.mov.f{grid-template-columns:86px minmax(0,1fr) auto}
+/* Fila rápida: se escribe en la misma lista y cada toque de opción guarda. */
+.rapida{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:2px solid var(--line)}
+/* En cascada, como la hoja: lo primero arriba, lo nuevo al final, y la fila para anotar siempre a la vista debajo. */
+.filas{overflow-y:auto;max-height:min(46vh,420px);overscroll-behavior:contain;padding-right:6px}
+.nueva-fila{margin:0;color:var(--muted);font-size:.8rem;font-weight:600;letter-spacing:.02em}
+.rapida .linea{display:flex;flex-wrap:wrap;gap:8px}
+.rapida .linea>*{flex:1 1 130px;min-width:0}
+.rapida input.monto{font-size:1.35rem;min-height:52px}
+.rapida .ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.rapida .ops .btn{min-height:48px;padding:6px 2px;font-size:.9rem;white-space:nowrap;background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent)}
+.rapida .ops .btn:hover{border-color:var(--accent)}
+.rapida .err{min-height:0}
+.chk{display:flex;gap:10px;align-items:center;font-weight:500;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--accent)}
+select{width:100%;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;padding:8px 12px}
+select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hecho{color:var(--ok);font-weight:600;font-size:.9rem}
+@media (prefers-reduced-motion:no-preference){.mov.nueva{animation:nv 1.6s ease-out} @keyframes nv{from{background:var(--ok-soft)}to{background:transparent}}}
+.mov .q{font-weight:600} .mov .d{grid-column:2 / -1;color:var(--muted);font-size:.875rem}
+.mov.nulo .q,.mov.nulo .m{text-decoration:line-through;color:var(--muted)}
+.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:.75rem;font-weight:600;letter-spacing:.02em}
+.tag.pago{background:var(--warn-soft);color:var(--warn)} .tag.entrega{background:var(--accent-soft);color:var(--accent)}
+.tag.nulo,.tag.sinf{background:var(--bad-soft);color:var(--bad)} .tag.cobro{background:var(--ok-soft);color:var(--ok)}
+.resumen{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;margin:0}
+.resumen dt{color:var(--muted)} .resumen dd{margin:0;text-align:right;font-weight:600}
+.aviso{border-radius:12px;padding:12px 14px;font-weight:500}
+.aviso.bad{background:var(--bad-soft);color:var(--bad)} .aviso.ok{background:var(--ok-soft);color:var(--ok)} .aviso.warn{background:var(--warn-soft);color:var(--warn)}
+.dia{display:flex;flex-direction:column;gap:10px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 16px}
+.kv div{min-width:0} .kv span{display:block;color:var(--muted);font-size:.8rem} .kv b{font-family:var(--font-d);font-size:1.1rem}
+.kv b.bad{color:var(--bad)} .kv b.ok{color:var(--ok)}
+ul.at{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.persona{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.persona:first-of-type{border-top:0}
+.persona form{grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}
+@media (prefers-reduced-motion:no-preference){.shake{animation:sh .3s} @keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div><h1>Caja Miramelindo</h1><p class="muted small" id="fechaHoy"></p></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-caja" data-act="tab" data-tab="caja">Caja</button>
+      <button role="tab" id="tab-admin" data-act="tab" data-tab="admin">Administración</button>
+    </div>
+  </div>
+  <div class="demo" id="demoBar" hidden>
+    <div><b>Prototipo con datos de ejemplo.</b> PIN de prueba: <b>12</b> (administración: <b>1234</b>). Nada de lo que hagas aquí toca la caja real.</div>
+    <span class="fila"><button class="btn sm" data-act="demoDia">Pasar al día siguiente</button><button class="btn sm" data-act="demoReset">Reiniciar</button></span>
+  </div>
+  <div id="vista"><div class="panel"><p class="muted">Cargando la caja…</p></div></div>
+</div>
+
+<script>
+/* ============================================================
+   Caja Miramelindo. La app no decide nada sobre el dinero:
+   cada acción se manda al servidor, que valida y guarda.
+   Sin configuración de servidor, funciona en modo demostración.
+   ============================================================ */
+const CFG = window.CAJA_CONFIG || null;
+const TZ='America/Guayaquil', TOL_EF=200, TOL_TC=100;
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>(c<0?'−':'')+'$'+(Math.abs(c)/100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const cents=v=>{const t=String(v).trim().replace(',','.'); if(!/^\d+(\.\d{1,2})?$/.test(t)) return NaN; return Math.round(parseFloat(t)*100)};
+const DEN=[[10000,'$100'],[5000,'$50'],[2000,'$20'],[1000,'$10'],[500,'$5'],[100,'$1'],[50,'50¢'],[25,'25¢'],[10,'10¢'],[5,'5¢'],[1,'1¢']];
+const CONCEPTOS=['Gas','Colas y bebidas','Carrera o transporte','Insumos de cocina','Personal extra','Adelanto a trabajador','Proveedor','Mantenimiento','Otro'];
+const PIDE_DETALLE=['Personal extra','Adelanto a trabajador','Proveedor','Otro'];
+const FORMAS=['Efectivo','Tarjeta','Transferencia'];
+const MOTIVOS=['Huésped hospedado, se factura al salir','Cliente sin datos para la factura','Venta pequeña','Anticipo o reserva','Grupo o agencia, se factura después','Otro'];
+const fmtDia=new Intl.DateTimeFormat('en-CA',{timeZone:TZ});
+const hora=iso=>new Intl.DateTimeFormat('es-EC',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(iso));
+const diaLargo=f=>{const s=new Intl.DateTimeFormat('es-EC',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(f+'T12:00:00Z'));return s.charAt(0).toUpperCase()+s.slice(1)};
+const diaCorto=f=>new Intl.DateTimeFormat('es-EC',{timeZone:'UTC',weekday:'short',day:'2-digit',month:'2-digit'}).format(new Date(f+'T12:00:00Z'));
+const masDias=(f,n)=>new Date(new Date(f+'T12:00:00Z').getTime()+n*864e5).toISOString().slice(0,10);
+const fallo=(codigo,error)=>({ok:false,codigo,error});
+// El PIN de caja es de 2 números (sirve para saber quién anota); el de administración, de 4.
+const largoPin=p=>p&&p.rol==='admin'?4:2;
+
+/* ---------- conexión con el servidor ---------- */
+function remoto(){
+  const llave=()=>{try{return localStorage.getItem('caja-llave')||''}catch(e){return ''}};
+  const rpc=async(fn,args)=>{
+    try{
+      const r=await fetch(CFG.url+'/rest/v1/rpc/'+fn,{method:'POST',
+        headers:{'Content-Type':'application/json',apikey:CFG.anon,Authorization:'Bearer '+CFG.anon},
+        body:JSON.stringify({p_llave:llave(),...args})});
+      const j=await r.json().catch(()=>null);
+      if(!r.ok||!j||typeof j.ok!=='boolean') return fallo('servidor','El servidor no respondió bien. Intenta de nuevo.');
+      return j;
+    }catch(e){ return fallo('red','No hay conexión. Revisa el internet e intenta de nuevo.'); }
+  };
+  return {
+    estado:()=>rpc('caja_estado',{}),
+    crearLlave:v=>rpc('caja_crear_llave',{p_llave_nueva:v}),
+    verificar:(p,pin)=>rpc('caja_verificar',{p_persona:p,p_pin:pin}),
+    crearPin:(p,nuevo,adm,admPin)=>rpc('caja_crear_pin',{p_persona:p,p_pin_nuevo:nuevo,p_admin:adm??null,p_admin_pin:admPin??null}),
+    abrir:(p,pin,den)=>rpc('caja_abrir',{p_persona:p,p_pin:pin,p_den:den}),
+    mov:(p,pin,d)=>rpc('caja_mov',{p_persona:p,p_pin:pin,p_datos:d}),
+    anular:(p,pin,id,motivo)=>rpc('caja_anular',{p_persona:p,p_pin:pin,p_mov:id,p_motivo:motivo}),
+    facturado:(p,pin,id,nota)=>rpc('caja_facturado',{p_persona:p,p_pin:pin,p_mov:id,p_nota:nota||''}),
+    cerrar:(p,pin,den,lote,retiro,recibe)=>rpc('caja_cerrar',{p_persona:p,p_pin:pin,p_den:den,p_lote_c:lote,p_retiro_c:retiro,p_recibe:recibe??null}),
+    admin:(p,pin,desde,hasta)=>rpc('caja_admin',{p_persona:p,p_pin:pin,p_desde:desde,p_hasta:hasta}),
+    guardarLlave:v=>{try{localStorage.setItem('caja-llave',v);return true}catch(e){return false}}
+  };
+}
+
+/* ---------- modo demostración: las mismas reglas, con datos de ejemplo en este navegador ---------- */
+function demo(){
+  const KEY='caja-demo-v2', pinDe=x=>x.rol==='admin'?'1234':'12';
+  const PERS=[{id:1,nombre:'Manuel',rol:'cajero',recibe:true},{id:2,nombre:'Israel',rol:'cajero',recibe:false},{id:3,nombre:'Anselmo',rol:'cajero',recibe:false},{id:4,nombre:'Juan',rol:'cajero',recibe:false},{id:5,nombre:'Francisco',rol:'admin',recibe:true},{id:6,nombre:'Mariana',rol:'cajero',recibe:false},{id:7,nombre:'María',rol:'cajero',recibe:false},{id:8,nombre:'Carla',rol:'cajero',recibe:false},{id:9,nombre:'Karina',rol:'cajero',recibe:false}];
+  const nom=id=>(PERS.find(p=>p.id===id)||{}).nombre;
+  let S;
+  const ahora=()=>new Date(Date.now()+(S.offset||0)*864e5);
+  const hoy=()=>fmtDia.format(new Date(ahora().getTime()-4*3600e3));
+  const aLas=(f,h,m)=>new Date(f+'T'+String(h+5).padStart(2,'0')+':'+String(m).padStart(2,'0')+':00Z').toISOString();
+  const total=den=>{let t=0; for(const k in (den||{})){const n=den[k]; if(!DEN.some(d=>String(d[0])===String(k))||!Number.isInteger(n)||n<0) return null; t+=n*Number(k);} return t;};
+  const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+  const semilla=()=>{
+    S={offset:0,seq:100,jornadas:[],movs:[],contifico:{}};
+    const h=hoy(), a=masDias(h,-1);
+    S.jornadas.push({id:1,fecha:a,quedo_antes_c:1000,abierta_por:'Israel',abierta_at:aLas(a,7,5),apertura_c:1000,cerrada_por:'Manuel',cerrada_at:aLas(a,18,40),cierre_c:20900,lote_c:40882,tardio:false});
+    const c=(id,jid,f,hh,mm,forma,fact,monto,por,det,mot)=>({id,jid,tipo:'cobro',forma,facturado:fact,monto_c:monto,por,hora:aLas(f,hh,mm),detalle:det||'',motivo:mot||null});
+    S.movs.push(
+      c(1,1,a,8,20,'Efectivo',true,4500,'Israel'), c(2,1,a,10,5,'Tarjeta',true,12256,'Israel'), c(3,1,a,12,40,'Efectivo',true,2350,'Manuel'),
+      c(4,1,a,14,10,'Tarjeta',false,13600,'Manuel','Almuerzo mesa 4, turistas alemanes','Cliente sin datos para la factura'),
+      c(5,1,a,15,0,'Tarjeta',true,7000,'Manuel'), c(6,1,a,16,15,'Efectivo',true,9500,'Manuel'),
+      c(7,1,a,17,30,'Efectivo',false,4700,'Israel','Cena, pareja de EE. UU.','Cliente sin datos para la factura'),
+      {id:8,jid:1,tipo:'pago',concepto:'Gas',detalle:'',monto_c:1200,por:'Manuel',hora:aLas(a,9,30),recibo:true},
+      {id:9,jid:1,tipo:'pago',concepto:'Colas y bebidas',detalle:'',monto_c:1900,por:'Israel',hora:aLas(a,11,15),recibo:true},
+      {id:10,jid:1,tipo:'entrega',recibe:'Manuel',monto_c:19000,por:'Manuel',hora:aLas(a,18,41),al_cierre:true,detalle:''});
+    S.contifico[a]={ef:16350,tc:19256,tr:0};
+    S.jornadas.push({id:2,fecha:h,quedo_antes_c:1900,abierta_por:'Israel',abierta_at:aLas(h,7,12),apertura_c:1900,cerrada_at:null});
+    S.movs.push(
+      c(11,2,h,8,45,'Efectivo',true,6500,'Israel'), c(12,2,h,10,30,'Tarjeta',true,4800,'Israel'), c(13,2,h,13,10,'Efectivo',true,12000,'Anselmo'),
+      {id:14,jid:2,tipo:'pago',concepto:'Gas',detalle:'',monto_c:1200,por:'Anselmo',hora:aLas(h,9,40),recibo:true},
+      {id:15,jid:2,tipo:'pago',concepto:'Personal extra',detalle:'Elsa, día extra',monto_c:2000,por:'Israel',hora:aLas(h,11,5),recibo:false},
+      {id:16,jid:2,tipo:'entrega',recibe:'Manuel',monto_c:15000,por:'Manuel',hora:aLas(h,14,20),al_cierre:false,detalle:''});
+  };
+  try{const t=localStorage.getItem(KEY); if(t) S=JSON.parse(t);}catch(e){}
+  if(!S||!S.jornadas) semilla();
+  const ultima=()=>S.jornadas[S.jornadas.length-1];
+  const abierta=()=>{const j=ultima(); return j&&!j.cerrada_at?j:null};
+  const vivos=jid=>S.movs.filter(m=>m.jid===jid&&!m.anulado);
+  const quedo=j=>j.cerrada_at? j.cierre_c - vivos(j.id).filter(m=>m.tipo==='entrega'&&m.al_cierre).reduce((a,m)=>a+m.monto_c,0) : null;
+  const fechaDe=jid=>S.jornadas.find(j=>j.id===jid).fecha;
+  const sinFacturar=m=>m.tipo==='cobro'&&!m.facturado&&!m.anulado&&!m.fact_desp;
+  const pendientes=()=>S.movs.filter(sinFacturar).sort((a,b)=>a.hora<b.hora?-1:1).map(m=>({id:m.id,fecha:fechaDe(m.jid),hora:m.hora,monto_c:m.monto_c,forma:m.forma,motivo:m.motivo,detalle:m.detalle,por:m.por}));
+  const auth=(p,pin,adm)=>{const x=PERS.find(q=>q.id===p); if(!x) return fallo('persona','Persona no válida.'); if(pin!==pinDe(x)) return fallo('pin','PIN incorrecto.'); if(adm&&x.rol!=='admin') return fallo('rol','Solo administración puede hacer esto.'); return null;};
+  const api={
+    async estado(){
+      const j=ultima(), h=hoy(); let estado='nueva';
+      if(j) estado=!j.cerrada_at?(j.fecha<h?'atrasada':'abierta'):(j.fecha>=h?'cerradaHoy':'cerrada');
+      const movs=(j&&estado!=='cerrada')? S.movs.filter(m=>m.jid===j.id).sort((a,b)=>a.hora<b.hora?1:-1).map(m=>({...m,anulado:m.anulado||null,facturado_despues:!!m.fact_desp})) : [];
+      return {ok:true,hoy:h,estado,modo:'todos',movs,pendientes:pendientes(),
+        jornada:j?{id:j.id,fecha:j.fecha,abierta_por:j.abierta_por,abierta_at:j.abierta_at,apertura_c:j.apertura_c,cerrada_por:j.cerrada_por||null,cerrada_at:j.cerrada_at||null,quedo_c:quedo(j)}:null,
+        personas:PERS.map(p=>({...p,tiene_pin:true}))};
+    },
+    async verificar(p,pin){ return auth(p,pin)||{ok:true,rol:PERS.find(q=>q.id===p).rol}; },
+    async crearPin(p,nuevo,adm,admPin){ const e=auth(adm,admPin,true); if(e) return e; const n=largoPin(PERS.find(q=>q.id===p)); if(!new RegExp('^\\d{'+n+'}$').test(nuevo||'')) return fallo('pin_formato','El PIN tiene que ser de '+n+' números.'); return {ok:true,demo:true}; },
+    async abrir(p,pin,den){
+      const e=auth(p,pin); if(e) return e; const t=total(den); if(t===null) return fallo('conteo','El conteo no es válido. Revisa las cantidades.');
+      const u=ultima(), h=hoy();
+      if(u&&!u.cerrada_at) return fallo('abierta','Ya hay una caja abierta. Hay que cerrarla antes de abrir otra.');
+      if(u&&u.fecha>=h) return fallo('ya_cerrada','La caja de hoy ya se cerró. Mañana se abre de nuevo.');
+      S.jornadas.push({id:++S.seq,fecha:h,quedo_antes_c:u?quedo(u):null,abierta_por:nom(p),abierta_at:ahora().toISOString(),apertura_c:t,cerrada_at:null}); guardar();
+      return {ok:true,apertura_c:t};
+    },
+    async mov(p,pin,d){
+      const e=auth(p,pin); if(e) return e; const j=abierta();
+      if(!j) return fallo('cerrada','La caja no está abierta.');
+      if(j.fecha<hoy()) return fallo('atrasada','Primero hay que cerrar la caja anterior.');
+      if(!Number.isInteger(d.monto_c)||d.monto_c<=0) return fallo('monto','El monto no es válido.');
+      const m={id:++S.seq,jid:j.id,tipo:d.tipo,monto_c:d.monto_c,por:nom(p),hora:ahora().toISOString(),detalle:(d.detalle||'').trim(),al_cierre:false};
+      if(d.tipo==='cobro'){ if(!FORMAS.includes(d.forma)) return fallo('forma','Indica cómo pagó el cliente.'); if(typeof d.facturado!=='boolean') return fallo('facturado','Indica si el cobro tiene factura.');
+        if(!d.facturado){ if(!d.motivo) return fallo('motivo','Indica por qué no hay factura.'); if(!m.detalle) return fallo('detalle','Escribe qué se cobró y a quién.'); }
+        Object.assign(m,{forma:d.forma,facturado:d.facturado,motivo:d.facturado?null:d.motivo}); }
+      else if(d.tipo==='pago'){ if(!d.concepto) return fallo('concepto','Elige qué se pagó.'); if(PIDE_DETALLE.includes(d.concepto)&&!m.detalle) return fallo('detalle','Escribe a quién o para qué fue el pago.'); if(typeof d.recibo!=='boolean') return fallo('recibo','Indica si te dieron recibo.');
+        Object.assign(m,{concepto:d.concepto,recibo:d.recibo}); }
+      else if(d.tipo==='entrega'){ const r=PERS.find(q=>q.id===d.recibe&&q.recibe); if(!r) return fallo('recibe','Indica quién recibe la plata.'); m.recibe=r.nombre; }
+      else return fallo('tipo','Tipo de movimiento no válido.');
+      S.movs.push(m); guardar(); return {ok:true,id:m.id};
+    },
+    async anular(p,pin,id,motivo){
+      const e=auth(p,pin); if(e) return e; if(!(motivo||'').trim()) return fallo('motivo','Escribe por qué se anula.');
+      const m=S.movs.find(x=>x.id===id); if(!m) return fallo('mov','Ese movimiento no existe.');
+      const j=S.jornadas.find(x=>x.id===m.jid); if(j.cerrada_at) return fallo('cerrada','Esa caja ya se cerró. Lo corrige administración.');
+      if(m.anulado) return fallo('ya','Ese movimiento ya estaba anulado.');
+      m.anulado={por:nom(p),motivo:motivo.trim(),hora:ahora().toISOString()}; guardar(); return {ok:true};
+    },
+    async facturado(p,pin,id,nota){
+      const e=auth(p,pin); if(e) return e; const m=S.movs.find(x=>x.id===id);
+      if(!m||m.tipo!=='cobro') return fallo('mov','Ese cobro no existe.');
+      if(m.facturado||m.fact_desp) return fallo('ya','Ese cobro ya estaba marcado como facturado.');
+      if(m.anulado) return fallo('anulado','Ese cobro está anulado.');
+      m.fact_desp={por:nom(p),fecha:hoy(),nota:(nota||'').trim()}; guardar(); return {ok:true};
+    },
+    async cerrar(p,pin,den,lote,retiro,recibe){
+      const e=auth(p,pin); if(e) return e; const j=abierta(); if(!j) return fallo('cerrada','No hay ninguna caja abierta.');
+      const t=total(den); if(t===null) return fallo('conteo','El conteo no es válido. Revisa las cantidades.');
+      const tardio=j.fecha<hoy(); retiro=retiro||0;
+      if(lote==null&&!tardio) return fallo('lote','Escribe el total del lote. Si no hubo tarjeta, pon 0.');
+      if(retiro>t) return fallo('retiro','No puedes sacar más de lo que contaste.');
+      if(retiro>0){ const r=PERS.find(q=>q.id===recibe&&q.recibe); if(!r) return fallo('recibe','Indica quién recibe la plata que sale.');
+        S.movs.push({id:++S.seq,jid:j.id,tipo:'entrega',recibe:r.nombre,monto_c:retiro,por:nom(p),hora:ahora().toISOString(),al_cierre:true,detalle:''}); }
+      Object.assign(j,{cerrada_por:nom(p),cerrada_at:ahora().toISOString(),cierre_c:t,lote_c:lote,tardio}); guardar();
+      return {ok:true,quedo_c:t-retiro,tardio};
+    },
+    async admin(p,pin,desde,hasta){
+      const e=auth(p,pin,true); if(e) return e;
+      const s=(ms,f)=>ms.filter(f).reduce((a,m)=>a+m.monto_c,0);
+      const js=S.jornadas.filter(j=>j.fecha>=desde&&j.fecha<=hasta);
+      const dias=js.map(j=>{const v=vivos(j.id), co=(forma,fa)=>s(v,m=>m.tipo==='cobro'&&m.forma===forma&&m.facturado===fa);
+        return {id:j.id,fecha:j.fecha,abierta_por:j.abierta_por,abierta_at:j.abierta_at,apertura_c:j.apertura_c,quedo_antes_c:j.quedo_antes_c,
+          cerrada:!!j.cerrada_at,cerrada_por:j.cerrada_por||null,cerrada_at:j.cerrada_at||null,cierre_c:j.cierre_c??null,lote_c:j.lote_c??null,tardio:!!j.tardio,
+          ag:{ef_f:co('Efectivo',true),ef_s:co('Efectivo',false),tc_f:co('Tarjeta',true),tc_s:co('Tarjeta',false),tr_f:co('Transferencia',true),tr_s:co('Transferencia',false),
+            n_s:v.filter(m=>m.tipo==='cobro'&&!m.facturado).length,n_cobros:v.filter(m=>m.tipo==='cobro').length,
+            pagos:s(v,m=>m.tipo==='pago'),pagos_sin_recibo:v.filter(m=>m.tipo==='pago'&&!m.recibo).length,
+            ent_dia:s(v,m=>m.tipo==='entrega'&&!m.al_cierre),ent_cierre:s(v,m=>m.tipo==='entrega'&&m.al_cierre)},
+          anulados:S.movs.filter(m=>m.jid===j.id&&m.anulado).length,contifico:S.contifico[j.fecha]||null,
+          pend:{n:v.filter(sinFacturar).length,c:s(v,sinFacturar)},
+          reg:Object.fromEntries([['ef','Efectivo'],['tc','Tarjeta'],['tr','Transferencia']].map(([k,f])=>[k,s(S.movs,m=>!m.anulado&&m.fact_desp&&m.fact_desp.fecha===j.fecha&&m.forma===f)]))};}).sort((a,b)=>a.fecha<b.fecha?1:-1);
+      const ids=new Set(js.map(j=>j.id));
+      const sin=pendientes().reverse();
+      const ent={}; S.movs.filter(m=>ids.has(m.jid)&&m.tipo==='entrega'&&!m.anulado).forEach(m=>ent[m.recibe]=(ent[m.recibe]||0)+m.monto_c);
+      return {ok:true,hoy:hoy(),modo:'todos',dias,sin_factura:sin,entregas:Object.keys(ent).sort().map(k=>({recibe:k,monto_c:ent[k]}))};
+    },
+    demoReset(){ semilla(); guardar(); },
+    demoDia(){ S.offset=(S.offset||0)+1; guardar(); }
+  };
+  return api;
+}
+
+const API = CFG ? remoto() : demo();
+
+/* ---------- estado de la pantalla ---------- */
+let E=null, vista='caja', flow=null, ADM=null, errGlobal='', faltaLlave=false, pinEdit=null;
+// Quien está anotando: pone su PIN una vez y queda en memoria hasta que cambie de persona, se cierre la caja o se recargue la página.
+let TURNO=null, ULTIMO=null, IRFIN=null;
+const RAPIDOS=['q-monto','q-sinf','q-motivo','q-det','q-que','q-pmonto'];
+const quitaTildes=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+// Adivina la categoría de un pago por lo que se escribió. Si no reconoce nada, queda en "Otro".
+function conceptoDe(texto){
+  const t=quitaTildes(texto);
+  if(/\bgas\b/.test(t)) return 'Gas';
+  if(/adelanto|anticipo/.test(t)) return 'Adelanto a trabajador';
+  if(/carrera|taxi|transporte|flete|pasaje|gasolina|combustible/.test(t)) return 'Carrera o transporte';
+  if(/cola|bebida|cerveza|gaseosa|jugo|botellon|agua/.test(t)) return 'Colas y bebidas';
+  if(/dia extra|extra|jornal|ayudante/.test(t)) return 'Personal extra';
+  if(/lavander|arreglo|repara|manten|plomer|electric|foco|ferreter/.test(t)) return 'Mantenimiento';
+  if(/pollo|carne|verdura|fruta|\bajo\b|cebolla|papa|queso|leche|huevo|\bpan\b|arroz|aceite|mercado|legumbre|pescado|trucha|tomate|limon|insumo/.test(t)) return 'Insumos de cocina';
+  if(/proveedor/.test(t)) return 'Proveedor';
+  return 'Otro';
+}
+const persona=id=>E.personas.find(p=>p.id===id);
+const receptores=()=>E.personas.filter(p=>p.recibe);
+
+async function refrescar(){
+  const r=await API.estado();
+  if(r.ok){ E=r; errGlobal=''; faltaLlave=false; }
+  else if(r.codigo==='llave'){ faltaLlave=true; }
+  else if(r.codigo==='sin_llave'){ faltaLlave='crear'; }
+  else { errGlobal=r.error; }
+  pintar();
+}
+
+function pintar(){
+  $('#demoBar').hidden=!!CFG;
+  $('#tab-caja').setAttribute('aria-selected',vista==='caja'); $('#tab-admin').setAttribute('aria-selected',vista==='admin');
+  let h;
+  if(faltaLlave) h=htmlLlave();
+  else if(!E) h=`<div class="panel"><p class="${errGlobal?'aviso bad':'muted'}">${esc(errGlobal||'Cargando la caja…')}</p>${errGlobal?'<button class="btn" data-act="reintentar">Reintentar</button>':''}</div>`;
+  else {
+    $('#fechaHoy').textContent=diaLargo(E.hoy);
+    h=(errGlobal?`<p class="aviso bad">${esc(errGlobal)}</p>`:'')+(flow?htmlFlow():(vista==='admin'?htmlAdmin():htmlCaja()));
+  }
+  const antes={}; RAPIDOS.forEach(id=>{const el=document.getElementById(id); if(el) antes[id]=el.type==='checkbox'?el.checked:el.value;});
+  const sc={}; document.querySelectorAll('.filas').forEach(x=>{sc[x.parentElement.id]={top:x.scrollTop,fin:x.scrollHeight-x.scrollTop-x.clientHeight<8};});
+  $('#vista').innerHTML=h;
+  document.querySelectorAll('.filas').forEach(x=>{const a=sc[x.parentElement.id]; if(!a||a.fin||IRFIN===x.parentElement.id) x.scrollTop=x.scrollHeight; else x.scrollTop=a.top;}); IRFIN=null;
+  RAPIDOS.forEach(id=>{const el=document.getElementById(id); if(el&&id in antes){ if(el.type==='checkbox') el.checked=antes[id]; else el.value=antes[id]; }});
+  const sf=$('#q-sinf'), sb=$('#q-sinfBloque'); if(sf&&sb) sb.hidden=!sf.checked;
+  if(flow&&flow.paso==='conteo') recalc();
+  const f=$('#vista [data-foco]'); if(f) f.focus();
+}
+
+function htmlLlave(){
+  if(faltaLlave==='crear') return `<div class="panel estrecho"><h2>Crear la clave del local</h2>
+    <p>Es la primera vez que se abre la caja. Crea la <b>clave del local</b>: una sola para todo el hotel. Se escribe una vez en cada equipo que vaya a usar la caja.</p>
+    <p class="muted small">Mínimo 8 letras o números. Guárdala bien y dásela solo a quien deba autorizar un equipo.</p>
+    <div class="campo"><label for="f-ll1">Clave del local</label><input type="password" id="f-ll1" autocomplete="off" data-foco></div>
+    <div class="campo"><label for="f-ll2">Repítela</label><input type="password" id="f-ll2" autocomplete="off"></div>
+    <p class="err" id="errLlave"></p><button class="btn pri" data-act="okLlaveNueva">Crear la clave</button></div>`;
+  return `<div class="panel"><h2>Autorizar este equipo</h2>
+    <p>Este equipo todavía no está autorizado para usar la caja. Escribe la clave del local. Se pide una sola vez.</p>
+    <div class="campo"><label for="f-llave">Clave del local</label><input type="password" id="f-llave" autocomplete="off" data-foco></div>
+    <p class="err" id="errLlave"></p><button class="btn pri" data-act="okLlave">Autorizar</button></div>`;
+}
+
+/* ---------- pantalla del cajero ---------- */
+function htmlCaja(){
+  const j=E.jornada, todos=E.modo==='todos'; let h='';
+  if(E.estado==='abierta'){
+    h+=`<div class="panel"><div class="estado"><span class="pill on">Caja abierta</span><span>A cargo hoy: <b>${esc(j.abierta_por)}</b></span><span class="muted small">abrió a las ${hora(j.abierta_at)}</span></div>
+      ${TURNO?`<div class="fila" id="turno"><span>Anotando ahora: <b>${esc(TURNO.p.nombre)}</b></span><button class="btn sm" data-act="turnoSalir">Cambiar de persona</button></div>`
+             :`<button class="btn pri big" data-act="flow" data-tipo="turno">Empezar a anotar<span>Te pide tu PIN una sola vez</span></button>`}
+      ${htmlCajon()}
+      <div class="acciones">
+        <button class="btn big" data-act="flow" data-tipo="entrega">Entrega<span>Sale plata para administración</span></button>
+        <button class="btn big ${TURNO?'pri':''}" data-act="flow" data-tipo="cerrar">Cerrar caja<span>Al terminar el día</span></button>
+      </div></div>`+htmlPend()+htmlMovs(true);
+  } else if(E.estado==='atrasada'){
+    h+=`<div class="panel"><div class="estado"><span class="pill late">Falta cerrar</span><span>A cargo ese día: <b>${esc(j.abierta_por)}</b></span></div>
+      <p class="aviso bad">La caja del ${esc(diaLargo(j.fecha).toLowerCase())} no se cerró. Ciérrala primero: cuenta lo que hay ahora en el cajón.</p>
+      ${htmlCajon()}
+      <button class="btn pri big" data-act="flow" data-tipo="cerrar">Cerrar la caja de ese día<span>Después abres la de hoy con el mismo conteo</span></button></div>`+htmlPend()+htmlMovs(false);
+  } else if(E.estado==='cerradaHoy'){
+    h+=`<div class="panel"><div class="estado"><span class="pill off">Caja cerrada</span><span>A cargo hoy: <b>${esc(j.abierta_por)}</b></span><span class="muted small">la cerró ${esc(j.cerrada_por)} a las ${hora(j.cerrada_at)}</span></div>
+      <p>Quedaron <b class="num">${money(j.quedo_c)}</b> en el cajón para mañana.</p>
+      <p class="muted small">Mañana se abre de nuevo.</p></div>`+htmlPend()+htmlMovs(false);
+  } else {
+    h+=`<div class="panel"><div class="estado"><span class="pill off">Caja cerrada</span></div>
+      <p>Para empezar el día, cuenta el efectivo que hay en el cajón.</p>
+      <button class="btn pri big" data-act="flow" data-tipo="abrir">Abrir caja<span>Contar el cajón</span></button></div>`+htmlPend();
+  }
+  return h;
+}
+// Cobros anotados sin factura que siguen pendientes, de hoy o de días anteriores.
+function htmlPend(){
+  const P=E.pendientes||[]; if(!P.length) return '';
+  return `<div class="panel" id="pendientes"><div class="fila"><h2>Pendientes de facturar</h2><b class="num tot">${money(P.reduce((a,m)=>a+m.monto_c,0))}</b></div>
+    <p class="muted small">Cobros que se anotaron sin factura. Cuando hagas la factura en Contífico, toca "Ya se facturó". No se vuelve a anotar el cobro.</p>
+    <div>${P.map(m=>`<div class="mov f"><span class="muted num small">${esc(diaCorto(m.fecha))}</span><span class="q">${esc(m.detalle)}</span><span class="m num q">${money(m.monto_c)}</span>
+      <span class="d">${esc(m.forma)} · ${esc((m.motivo||'').toLowerCase())} · anotó ${esc(m.por)} · <button class="btn link" data-act="flow" data-tipo="facturado" data-id="${m.id}">Ya se facturó</button></span></div>`).join('')}</div></div>`;
+}
+// Lo que debería haber en el cajón según lo anotado: con lo que se abrió, más el efectivo que entró, menos lo que salió.
+function cajon(){
+  const j=E.jornada; if(!j||j.apertura_c==null||E.modo!=='todos') return null;
+  const v=E.movs.filter(m=>!m.anulado), s=f=>v.filter(f).reduce((a,m)=>a+m.monto_c,0);
+  const ef=s(m=>m.tipo==='cobro'&&m.forma==='Efectivo'), pg=s(m=>m.tipo==='pago'), en=s(m=>m.tipo==='entrega'&&!m.al_cierre);
+  return {ap:j.apertura_c,ef,pg,en,debe:j.apertura_c+ef-pg-en};
+}
+function htmlCajon(){
+  const c=cajon(); if(!c) return '';
+  return `<div class="cajon" id="cajon"><dl class="mini num"><div><dt>Se abrió con</dt><dd>${money(c.ap)}</dd></div><div><dt>+ Efectivo que entró</dt><dd>${money(c.ef)}</dd></div><div><dt>− Pagos</dt><dd>${money(c.pg)}</dd></div><div><dt>− Entregas</dt><dd>${money(c.en)}</dd></div></dl>
+    <div class="fila"><span><b>Debería haber en el cajón</b></span><b class="num tot">${money(c.debe)}</b></div></div>`;
+}
+function tituloMov(m){
+  if(m.tipo==='pago') return esc(m.detalle||m.concepto);
+  if(m.tipo==='cobro') return 'Cobro en '+esc(m.forma.toLowerCase())+(m.detalle?' · '+esc(m.detalle):'');
+  return 'Entrega a '+esc(m.recibe)+(m.al_cierre?' (al cerrar)':'');
+}
+// Dos listas, como en la hoja: lo que entró y lo que salió, con sus totales al día.
+function htmlMovs(editable){
+  const viv=E.movs.filter(m=>!m.anulado), s=f=>viv.filter(f).reduce((a,m)=>a+m.monto_c,0);
+  const orden=(a,b)=>a.hora<b.hora?-1:a.hora>b.hora?1:a.id-b.id;   // lo primero arriba, lo nuevo al final
+  const ent=E.movs.filter(m=>m.tipo==='cobro').sort(orden), sal=E.movs.filter(m=>m.tipo!=='cobro').sort(orden);
+  const ef=s(m=>m.tipo==='cobro'&&m.forma==='Efectivo'), tc=s(m=>m.tipo==='cobro'&&m.forma==='Tarjeta'), tr=s(m=>m.tipo==='cobro'&&m.forma==='Transferencia');
+  const pg=s(m=>m.tipo==='pago'), en=s(m=>m.tipo==='entrega');
+  const fila=m=>{
+    const tit=m.tipo==='cobro'? esc(m.forma)+(m.detalle?' · '+esc(m.detalle):'') : tituloMov(m);
+    const tags=(m.anulado?'<span class="tag nulo">Anulado</span> ':'')+(m.tipo==='cobro'?(!m.facturado&&!m.anulado?(m.facturado_despues?'<span class="tag cobro">Facturado después</span> ':'<span class="tag sinf">Sin factura</span> '):''):`<span class="tag ${m.tipo}">${m.tipo==='pago'?'Pago':'Entrega'}</span> `);
+    const extra=m.tipo==='pago'?(m.detalle&&m.concepto!=='Otro'?' · '+esc(m.concepto.toLowerCase()):'')+(m.recibo?' · con recibo':' · sin recibo'):(m.tipo==='cobro'&&!m.facturado?' · '+esc((m.motivo||'').toLowerCase()):'');
+    return `<div class="mov ${m.anulado?'nulo':''} ${ULTIMO&&ULTIMO.id===m.id?'nueva':''}"><span class="muted num">${hora(m.hora)}</span><span class="q">${tit}</span><span class="m num q">${money(m.monto_c)}</span>
+      <span class="d">${tags}${esc(m.por)}${extra}${m.anulado?' · anuló '+esc(m.anulado.por)+': '+esc(m.anulado.motivo):''}
+      ${!m.anulado&&editable?` · <button class="btn link" data-act="flow" data-tipo="anular" data-id="${m.id}">Anular</button>`:''}</span></div>`;
+  };
+  const mini=pares=>`<dl class="mini num">${pares.map(([k,v])=>`<div><dt>${k}</dt><dd>${money(v)}</dd></div>`).join('')}</dl>`;
+  // Filas para anotar en la misma lista. El toque en la forma de pago (o en con/sin recibo) guarda la fila.
+  const rapido=editable&&E.estado==='abierta'&&TURNO, todos=E.modo==='todos';
+  const hecho=l=>`<p class="hecho" role="status" id="q-ok${l}">${ULTIMO&&ULTIMO.lista===l?esc(ULTIMO.txt):''}</p>`;
+  const filaCobro=!rapido?'':`<form class="rapida" id="qCobro" autocomplete="off"><p class="nueva-fila">Siguiente entrada</p>
+      <input class="monto num" type="text" inputmode="decimal" id="q-monto" placeholder="0.00" aria-label="Cuánto entró">
+      ${todos?`<label class="chk"><input type="checkbox" id="q-sinf" data-act="qSinf"> No se hizo la factura</label>`:''}
+      <div class="bloque" id="q-sinfBloque" ${todos?'hidden':''} style="gap:8px">
+        <select id="q-motivo" aria-label="Por qué no hay factura"><option value="">¿Por qué no hay factura?</option>${MOTIVOS.map(o=>`<option>${esc(o)}</option>`).join('')}</select>
+        <input type="text" id="q-det" maxlength="200" placeholder="Qué se cobró y a quién" aria-label="Qué se cobró y a quién">
+      </div>
+      <div class="ops">${FORMAS.map(f=>`<button type="button" class="btn" data-act="qCobro" data-forma="${f}">${f}</button>`).join('')}</div>
+      <p class="err" id="q-errC"></p>${hecho('C')}</form>`;
+  const filaPago=!rapido?'':`<form class="rapida" id="qPago" autocomplete="off"><p class="nueva-fila">Siguiente salida</p>
+      <div class="linea"><input type="text" id="q-que" maxlength="200" placeholder="Qué se pagó o a quién" aria-label="Qué se pagó o a quién" style="flex:3 1 200px">
+        <input class="monto num" type="text" inputmode="decimal" id="q-pmonto" placeholder="0.00" aria-label="Cuánto se pagó"></div>
+      <div class="ops"><button type="button" class="btn" data-act="qPago" data-recibo="si">Con recibo</button><button type="button" class="btn" data-act="qPago" data-recibo="no">Sin recibo</button></div>
+      <p class="err" id="q-errP"></p>${hecho('P')}</form>`;
+  return `<div class="listas">
+    <div class="panel" id="listaEntradas"><div class="fila"><h2>Entradas</h2><b class="num tot">${money(ef+tc+tr)}</b></div>
+      ${mini([['Efectivo',ef],['Tarjeta',tc],['Transferencia',tr]])}
+      ${ent.length?'<div class="filas">'+ent.map(fila).join('')+'</div>':'<p class="muted">Todavía no hay entradas.</p>'}${filaCobro}</div>
+    <div class="panel" id="listaSalidas"><div class="fila"><h2>Salidas</h2><b class="num tot">${money(pg+en)}</b></div>
+      ${mini([['Pagos',pg],['Entregas a administración',en]])}
+      ${sal.length?'<div class="filas">'+sal.map(fila).join('')+'</div>':'<p class="muted">Todavía no hay salidas.</p>'}${filaPago}</div>
+  </div>`;
+}
+
+/* ---------- pasos: quién, PIN, datos, listo ---------- */
+const TIT={abrir:'Abrir caja',turno:'¿Quién va a anotar?',entrega:'Entrega a administración',cerrar:'Cerrar caja',anular:'Anular un movimiento',facturado:'Marcar como facturado',admin:'Administración'};
+function iniciar(tipo,id){
+  flow={tipo,paso:'quien',p:null,pin:'',d:{id:id?Number(id):null},err:''};
+  if(tipo==='admin'){ const adm=E.personas.filter(p=>p.rol==='admin'); if(adm.length===1) elegir(adm[0].id); }
+  else if(TURNO&&tipo!=='turno'&&persona(TURNO.p.id)) elegir(TURNO.p.id);   // ya sabemos quién anota: solo falta su PIN
+  pintar();
+}
+function elegir(id){
+  const f=flow; f.p=persona(id); f.pin=''; f.err='';
+  if(!f.p.tiene_pin){
+    if(f.p.rol==='admin'){ f.paso='pinNuevo'; }
+    else { f.p=null; f.err='Esa persona todavía no tiene PIN. Se lo crea administración.'; f.paso='quien'; }
+  } else f.paso='pin';
+}
+function htmlFlow(){
+  const f=flow; let c='';
+  const chips=(grupo,ops,sel,valor=o=>o,texto=o=>o)=>`<div class="chips" data-grupo="${grupo}">${ops.map(o=>`<button type="button" class="chip" data-act="chip" data-k="${esc(valor(o))}" aria-pressed="${String(sel)===String(valor(o))}">${esc(texto(o))}</button>`).join('')}</div>`;
+  if(f.paso==='quien'){
+    const lista=f.tipo==='admin'?E.personas.filter(p=>p.rol==='admin'):E.personas;
+    c=`<p><b>¿Quién eres?</b></p><div class="grid2">${lista.map(p=>`<button class="btn" data-act="quien" data-p="${p.id}">${esc(p.nombre)}</button>`).join('')}</div><p class="err">${esc(f.err)}</p>`;
+  } else if(f.paso==='pin'){
+    c=`<p style="text-align:center"><b>${esc(f.p.nombre)}, escribe tu PIN</b></p>
+      <div class="pin" id="pinDots">${Array.from({length:largoPin(f.p)},(_,i)=>`<i class="${i<f.pin.length?'f':''}"></i>`).join('')}</div>
+      <p class="err" style="text-align:center">${esc(f.err)}</p>
+      <div class="teclas">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="btn" data-act="tecla" data-k="${n}">${n}</button>`).join('')}
+        <button class="btn" data-act="quienotra" style="font-size:.85rem;font-family:var(--font-b)">No soy yo</button><button class="btn" data-act="tecla" data-k="0">0</button><button class="btn" data-act="tecla" data-k="x" aria-label="Borrar">⌫</button></div>`;
+  } else if(f.paso==='pinNuevo'){
+    c=`<p><b>${esc(f.p.nombre)}, todavía no tienes PIN.</b> Créalo ahora: 4 números que solo tú sepas. Con él vas a autorizar los PIN de los demás.</p>
+      <div class="campo"><label for="f-pin1">PIN nuevo</label><input type="password" inputmode="numeric" maxlength="4" id="f-pin1" autocomplete="off" data-foco></div>
+      <div class="campo"><label for="f-pin2">Repite el PIN</label><input type="password" inputmode="numeric" maxlength="4" id="f-pin2" autocomplete="off"></div>
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okPinNuevo">Crear mi PIN</button>`;
+  } else if(f.paso==='entrega'){
+    const rs=receptores(); if(f.d.recibe==null&&rs.length) f.d.recibe=rs[0].id;
+    c=`<p class="muted">Efectivo que sale del cajón y no es un pago: lo recibe administración.</p>
+      <div class="campo"><label for="f-monto">¿Cuánto sale?</label><input class="monto num" type="text" inputmode="decimal" autocomplete="off" id="f-monto" placeholder="0.00" data-foco></div>
+      <div class="campo"><span class="lbl">¿Quién lo recibe?</span>${chips('recibe',rs,f.d.recibe,o=>o.id,o=>o.nombre)}</div>
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okEntrega">Guardar entrega</button>`;
+  } else if(f.paso==='conteo'){
+    c=`<p><b>Cuenta todo el efectivo que hay en el cajón.</b> Pon cuántos billetes y monedas hay de cada uno.</p>
+      <div style="display:flex;flex-direction:column;gap:8px">${DEN.map(([v,l])=>`<div class="den"><b>${l}</b><button class="btn" data-act="den" data-v="${v}" data-s="-1" aria-label="Uno menos de ${l}">−</button><input type="number" inputmode="numeric" min="0" step="1" id="den-${v}" data-den="${v}" value="${(f.d.den&&f.d.den[v])||''}" placeholder="0"><button class="btn" data-act="den" data-v="${v}" data-s="1" aria-label="Uno más de ${l}">+</button><span class="sub num" id="sub-${v}"></span></div>`).join('')}</div>
+      <div class="total"><span>Total contado</span><b class="num" id="totConteo">$0.00</b></div>
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okConteo">${f.tipo==='abrir'?'Abrir caja con este conteo':'Seguir'}</button>`;
+  } else if(f.paso==='lote'){
+    c=`<p><b>Cierre de lote del Datafast.</b> Haz el cierre de lote en el datáfono y escribe el total que sale en el papel.</p>
+      <div class="campo"><label for="f-lote">Total del lote</label><input class="monto num" type="text" inputmode="decimal" autocomplete="off" id="f-lote" placeholder="0.00" data-foco></div>
+      <p class="muted small">Si no hubo ningún cobro con tarjeta, escribe 0.${f.d.tardio?' Si ya no tienes el papel de ese día, déjalo vacío.':''}</p>
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okLote">Seguir</button>`;
+  } else if(f.paso==='retiro'){
+    const rs=receptores(); if(f.d.recibe==null&&rs.length) f.d.recibe=rs[0].id;
+    c=`<p>Contaste <b class="num">${money(f.d.conteo)}</b>.</p>
+      <div class="campo"><label for="f-monto">¿Cuánto sacas ahora del cajón?</label><input class="monto num" type="text" inputmode="decimal" autocomplete="off" id="f-monto" placeholder="0.00" data-foco></div>
+      <p class="muted small">Lo que no saques queda en el cajón para mañana. Si no sacas nada, déjalo en 0.</p>
+      <div class="campo"><span class="lbl">¿Quién recibe lo que sale?</span>${chips('recibe',rs,f.d.recibe,o=>o.id,o=>o.nombre)}</div>
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okRetiro">Seguir</button>`;
+  } else if(f.paso==='confirma'){
+    const cj=cajon(), dif=cj?f.d.conteo-cj.debe:null;
+    c=`<p><b>Revisa antes de cerrar.</b></p><dl class="resumen num">${cj?`<dt>Debería haber</dt><dd>${money(cj.debe)}</dd>`:''}<dt>Efectivo contado</dt><dd>${money(f.d.conteo)}</dd><dt>Lote Datafast</dt><dd>${f.d.lote==null?'Sin dato':money(f.d.lote)}</dd><dt>Sale ahora del cajón</dt><dd>${money(f.d.retiro)}${f.d.retiro>0?' · '+esc(persona(f.d.recibe).nombre):''}</dd><dt>Queda para mañana</dt><dd>${money(f.d.conteo-f.d.retiro)}</dd></dl>
+      ${dif==null?'':(dif===0?'<p class="aviso ok">Cuadra con lo anotado.</p>':`<p class="aviso warn">${dif>0?'Sobran':'Faltan'} ${money(Math.abs(dif))} frente a lo anotado. Revisa si falta anotar algo o vuelve a contar. Si cierras así, la diferencia queda registrada.</p>`)}
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okCerrar">Cerrar caja</button><button class="btn" data-act="volverConteo">Volver a contar</button>`;
+  } else if(f.paso==='anular'){
+    const m=E.movs.find(x=>x.id===f.d.id);
+    c=`<p>Vas a anular: <b>${tituloMov(m)}</b> por <b class="num">${money(m.monto_c)}</b>. No se borra: queda tachado y con tu nombre.</p>
+      <div class="campo"><label for="f-detalle">¿Por qué se anula?</label><input type="text" id="f-detalle" autocomplete="off" maxlength="200" data-foco></div>
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okAnular">Anular</button>`;
+  } else if(f.paso==='facturado'){
+    const m=(E.pendientes||[]).find(x=>x.id===f.d.id);
+    c=`<p>¿Ya se hizo en Contífico la factura de este cobro?</p>
+      <dl class="resumen num"><dt>${esc(diaCorto(m.fecha))} · ${esc(m.forma)}</dt><dd>${money(m.monto_c)}</dd></dl><p class="muted">${esc(m.detalle)}</p>
+      <div class="campo"><label for="f-detalle">Número de factura <span class="muted" style="font-weight:400">(opcional)</span></label><input type="text" id="f-detalle" autocomplete="off" maxlength="80" data-foco></div>
+      <p class="muted small">Esto no anota plata nueva: solo quita el cobro de los pendientes.</p>
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okFacturado">Sí, ya se facturó</button>`;
+  } else if(f.paso==='listo'){
+    c=`<p class="aviso ok">${esc(f.d.msg)}</p>${f.d.abrirHoy!=null?`<p class="err">${esc(f.err)}</p><button class="btn pri" data-act="abrirMismo">Abrir la caja de hoy con ${money(f.d.abrirHoy)}</button>`:''}<button class="btn ${f.d.abrirHoy!=null?'':'pri'}" data-act="fin" data-foco>Listo</button>`;
+  }
+  return `<div class="panel estrecho"><div class="fila"><h2>${TIT[f.tipo]}</h2>${f.paso!=='listo'?'<button class="btn link" data-act="fin">Cancelar</button>':''}</div>${c}</div>`;
+}
+async function trasPin(){
+  const f=flow; f.err='';
+  if(f.tipo==='admin'){ ADM={p:f.p,pin:f.pin,data:null}; flow=null; vista='admin'; pintar(); await cargarAdmin(); return; }
+  if(f.tipo==='turno'){ TURNO={p:f.p,pin:f.pin}; ULTIMO=null; flow=null; pintar(); const i=$('#q-monto'); if(i) i.focus(); return; }
+  if(f.tipo==='abrir'||f.tipo==='cerrar'){ f.paso='conteo'; f.d.tardio=E.estado==='atrasada'; }
+  else f.paso=f.tipo;
+  pintar();
+}
+function leerConteo(){ const den={}; let t=0, malo=false; document.querySelectorAll('[data-den]').forEach(i=>{ const txt=i.value.trim(); if(txt==='') return; const n=Number(txt); if(!Number.isInteger(n)||n<0||n>5000){malo=true;return;} if(n){den[i.dataset.den]=n; t+=n*Number(i.dataset.den);} }); return {den,t,malo}; }
+function recalc(){ const {den,t}=leerConteo(); DEN.forEach(([v])=>{$('#sub-'+v).textContent=den[v]?money(den[v]*v):''}); $('#totConteo').textContent=money(t); }
+function listo(msg,extra){ if(!flow){ pintar(); return; }   // si cancelaron mientras se guardaba, igual se muestra el estado al día
+  flow.paso='listo'; flow.err=''; flow.d={msg,...(extra||{})}; pintar(); }
+function avisa(msg){ if(flow) flow.err=msg; const e=$('#vista .err'); if(e) e.textContent=msg; }
+// Ejecuta una acción contra el servidor con el botón bloqueado para que no se mande dos veces.
+async function enviar(boton,accion){
+  if(boton.disabled) return null; boton.disabled=true; avisa('');
+  const r=await accion();
+  boton.disabled=false;
+  if(!r.ok){ avisa(r.error||'No se pudo guardar. Intenta de nuevo.'); return null; }
+  return r;
+}
+
+async function rapida(boton,e,datos){
+  if(!TURNO||boton.disabled) return null;
+  const ops=[...boton.closest('.rapida').querySelectorAll('.ops .btn')]; ops.forEach(x=>x.disabled=true); e.textContent='';
+  const r=await API.mov(TURNO.p.id,TURNO.pin,datos);
+  if(r.ok) return r;
+  if(['pin','bloqueado','sin_pin','persona'].includes(r.codigo)){ TURNO=null; errGlobal='Hay que volver a poner el PIN para seguir anotando. Lo que estabas escribiendo no se guardó.'; pintar(); errGlobal=''; return null; }
+  if(['cerrada','atrasada'].includes(r.codigo)){ await refrescarSilencioso(); errGlobal=r.error; pintar(); errGlobal=''; return null; }
+  ops.forEach(x=>x.disabled=false); e.textContent=r.error||'No se pudo guardar. Intenta de nuevo.'; return null;
+}
+
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-act]'); if(!b) return; const a=b.dataset.act, f=flow;
+  if(a==='tab'){ vista=b.dataset.tab; flow=null; pinEdit=null; if(vista==='caja') ADM=null; pintar(); if(vista==='caja') refrescar(); }
+  else if(a==='reintentar'){ refrescar(); }
+  else if(a==='okLlaveNueva'){
+    const v=$('#f-ll1').value.trim(), e=$('#errLlave');
+    if(v.length<8){ e.textContent='La clave tiene que tener al menos 8 letras o números.'; return; }
+    if(v!==$('#f-ll2').value.trim()){ e.textContent='Las dos claves no son iguales.'; return; }
+    if(b.disabled) return; b.disabled=true; const r=await API.crearLlave(v); b.disabled=false;
+    if(!r.ok&&r.codigo!=='ya'){ e.textContent=r.error; return; }
+    if(r.ok) API.guardarLlave(v);
+    faltaLlave=false; await refrescar();
+  }
+  else if(a==='okLlave'){ const v=$('#f-llave').value.trim(); if(!v){$('#errLlave').textContent='Escribe la clave.';return;} API.guardarLlave(v); const r=await API.estado(); if(!r.ok){ $('#errLlave').textContent=r.codigo==='llave'?'Esa clave no es correcta.':r.error; return; } E=r; faltaLlave=false; pintar(); }
+  else if(a==='demoReset'){ API.demoReset(); flow=null; ADM=null; TURNO=null; ULTIMO=null; vista='caja'; refrescar(); }
+  else if(a==='demoDia'){ API.demoDia(); flow=null; ADM=null; TURNO=null; ULTIMO=null; vista='caja'; refrescar(); }
+  else if(a==='flow'){ iniciar(b.dataset.tipo,b.dataset.id); }
+  else if(a==='fin'){ flow=null; pintar(); }
+  else if(a==='quien'){ elegir(Number(b.dataset.p)); pintar(); }
+  else if(a==='quienotra'){ f.paso='quien'; f.err=''; pintar(); }
+  else if(a==='tecla'){ tecla(b.dataset.k); }
+  else if(a==='chip'){
+    const g=b.parentElement.dataset.grupo, k=b.dataset.k;
+    b.parentElement.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));
+    if(g==='recibe') f.d.recibe=Number(k);
+    else f.d[g]=k;
+  }
+  else if(a==='den'){ const i=$('#den-'+b.dataset.v); i.value=Math.max(0,(parseInt(i.value)||0)+Number(b.dataset.s))||''; recalc(); }
+  else if(a==='okPinNuevo'){
+    const p1=$('#f-pin1').value, p2=$('#f-pin2').value;
+    if(!/^\d{4}$/.test(p1)) return avisa('El PIN tiene que ser de 4 números.');
+    if(p1!==p2) return avisa('Los dos PIN no son iguales.');
+    const r=await enviar(b,()=>API.crearPin(f.p.id,p1,null,null)); if(!r) return;
+    f.p.tiene_pin=true; f.pin=p1; await trasPin();
+  }
+  else if(a==='turnoSalir'){ TURNO=null; ULTIMO=null; pintar(); }
+  else if(a==='qSinf'){ $('#q-sinfBloque').hidden=!b.checked; if(b.checked) $('#q-motivo').focus(); }
+  else if(a==='qCobro'){
+    const e=$('#q-errC'), m=cents($('#q-monto').value), sinf=E.modo!=='todos'||$('#q-sinf').checked, mot=$('#q-motivo').value, det=$('#q-det').value.trim(), forma=b.dataset.forma;
+    const falta=(msg,id)=>{e.textContent=msg; $('#q-okC').textContent=''; $(id).focus();};
+    if(!(m>0)) return falta('Escribe cuánto entró.','#q-monto');
+    if(sinf&&!mot) return falta('Elige por qué no hay factura.','#q-motivo');
+    if(sinf&&!det) return falta('Escribe qué se cobró y a quién.','#q-det');
+    const r=await rapida(b,e,{tipo:'cobro',monto_c:m,forma,facturado:!sinf,motivo:sinf?mot:null,detalle:sinf?det:''}); if(!r) return;
+    ['q-monto','q-det'].forEach(id=>$('#'+id).value=''); $('#q-motivo').value=''; if($('#q-sinf')) $('#q-sinf').checked=false;
+    ULTIMO={id:r.id,lista:'C',txt:`Guardado: ${money(m)} en ${forma.toLowerCase()}${sinf?', pendiente de facturar':''}.`};
+    await refrescarSilencioso(); IRFIN='listaEntradas'; pintar(); $('#q-monto').focus();
+  }
+  else if(a==='qPago'){
+    const e=$('#q-errP'), que=$('#q-que').value.trim(), m=cents($('#q-pmonto').value);
+    const falta=(msg,id)=>{e.textContent=msg; $('#q-okP').textContent=''; $(id).focus();};
+    if(!que) return falta('Escribe qué se pagó o a quién.','#q-que');
+    if(!(m>0)) return falta('Escribe cuánto se pagó.','#q-pmonto');
+    const r=await rapida(b,e,{tipo:'pago',monto_c:m,concepto:conceptoDe(que),detalle:que,recibo:b.dataset.recibo==='si'}); if(!r) return;
+    $('#q-que').value=''; $('#q-pmonto').value='';
+    ULTIMO={id:r.id,lista:'P',txt:`Guardado: ${que}, ${money(m)}, ${b.dataset.recibo==='si'?'con':'sin'} recibo.`};
+    await refrescarSilencioso(); IRFIN='listaSalidas'; pintar(); $('#q-que').focus();
+  }
+  else if(a==='okEntrega'){
+    const m=cents($('#f-monto').value); if(!(m>0)) return avisa('Escribe cuánto sale del cajón.');
+    if(f.d.recibe==null) return avisa('Indica quién recibe la plata.');
+    const r=await enviar(b,()=>API.mov(f.p.id,f.pin,{tipo:'entrega',monto_c:m,recibe:f.d.recibe})); if(!r) return;
+    await refrescarSilencioso(); listo(`Entrega guardada: ${money(m)} para ${persona(f.d.recibe).nombre}.`);
+  }
+  else if(a==='okConteo'){
+    const {den,t,malo}=leerConteo(); if(malo) return avisa('Hay una cantidad que no es válida. Usa solo números enteros.');
+    f.d.den=den; f.d.conteo=t;
+    if(f.tipo==='abrir'){ const r=await enviar(b,()=>API.abrir(f.p.id,f.pin,den)); if(!r) return; TURNO={p:f.p,pin:f.pin}; ULTIMO=null; await refrescarSilencioso(); listo(`Caja abierta con ${money(r.apertura_c)}.`); }
+    else { f.err=''; f.paso='lote'; pintar(); }
+  }
+  else if(a==='okLote'){
+    const v=$('#f-lote').value.trim(); const l=v===''?null:cents(v);
+    if(l===null&&!f.d.tardio) return avisa('Escribe el total del lote. Si no hubo tarjeta, pon 0.');
+    if(l!==null&&!(l>=0)) return avisa('Ese número no es válido.');
+    f.d.lote=l; f.err=''; f.paso='retiro'; pintar();
+  }
+  else if(a==='okRetiro'){
+    const v=$('#f-monto').value.trim(); const r=v===''?0:cents(v);
+    if(!(r>=0)) return avisa('Ese número no es válido.');
+    if(r>f.d.conteo) return avisa(`No puedes sacar más de lo que contaste (${money(f.d.conteo)}).`);
+    if(r>0&&f.d.recibe==null) return avisa('Indica quién recibe lo que sale.');
+    f.d.retiro=r; f.err=''; f.paso='confirma'; pintar();
+  }
+  else if(a==='volverConteo'){ f.err=''; f.paso='conteo'; pintar(); }
+  else if(a==='okCerrar'){
+    const d=f.d; const r=await enviar(b,()=>API.cerrar(f.p.id,f.pin,d.den,d.lote,d.retiro,d.retiro>0?d.recibe:null)); if(!r) return;
+    TURNO=null; ULTIMO=null;
+    await refrescarSilencioso();
+    listo(`Caja cerrada. Quedan ${money(r.quedo_c)} en el cajón.`, r.tardio?{abrirHoy:r.quedo_c,den:d.den}:null);
+  }
+  else if(a==='abrirMismo'){
+    const r=await enviar(b,()=>API.abrir(f.p.id,f.pin,f.d.den)); if(!r) return; TURNO={p:f.p,pin:f.pin};
+    await refrescarSilencioso(); listo(`Caja de hoy abierta con ${money(r.apertura_c)}.`);
+  }
+  else if(a==='okAnular'){
+    const mot=$('#f-detalle').value.trim(); if(!mot) return avisa('Escribe por qué se anula.');
+    const r=await enviar(b,()=>API.anular(f.p.id,f.pin,f.d.id,mot)); if(!r) return;
+    await refrescarSilencioso(); listo('Movimiento anulado.');
+  }
+  else if(a==='okFacturado'){
+    const r=await enviar(b,()=>API.facturado(f.p.id,f.pin,f.d.id,$('#f-detalle').value.trim())); if(!r) return;
+    await refrescarSilencioso(); listo('Listo: ese cobro ya no está pendiente de facturar.');
+  }
+  else if(a==='admEntrar'){ iniciar('admin'); }
+  else if(a==='admSalir'){ ADM=null; pinEdit=null; pintar(); }
+  else if(a==='admRecargar'){ await cargarAdmin(); }
+  else if(a==='pinEdit'){ pinEdit={id:Number(b.dataset.p),err:'',ok:''}; pintar(); const i=$('#f-np1'); if(i) i.focus(); }
+  else if(a==='pinCancel'){ pinEdit=null; pintar(); }
+  else if(a==='pinGuardar'){
+    const p1=$('#f-np1').value, p2=$('#f-np2').value, e=$('#errPin');
+    const largo=largoPin(persona(pinEdit.id)); if(!new RegExp('^\\d{'+largo+'}$').test(p1)){ e.textContent='El PIN tiene que ser de '+largo+' números.'; return; }
+    if(p1!==p2){ e.textContent='Los dos PIN no son iguales.'; return; }
+    b.disabled=true; const r=await API.crearPin(pinEdit.id,p1,ADM.p.id,ADM.pin); b.disabled=false;
+    if(!r.ok){ e.textContent=r.error; return; }
+    const quien=persona(pinEdit.id); quien.tiene_pin=true; if(pinEdit.id===ADM.p.id) ADM.pin=p1;
+    pinEdit={id:null,ok:r.demo?`En el prototipo el PIN no cambia: sigue siendo 1234.`:`PIN de ${quien.nombre} guardado.`}; pintar();
+  }
+});
+async function refrescarSilencioso(){ const r=await API.estado(); if(r.ok) E=r; }
+let verificando=false;
+async function tecla(k){
+  const f=flow; if(!f||f.paso!=='pin'||verificando) return;
+  const largo=largoPin(f.p);
+  if(k==='x') f.pin=f.pin.slice(0,-1); else if(f.pin.length<largo) f.pin+=k;
+  f.err=''; pintar();
+  if(f.pin.length===largo){
+    verificando=true; const r=await API.verificar(f.p.id,f.pin); verificando=false;
+    if(flow!==f) return;
+    if(r.ok){ await trasPin(); return; }
+    f.pin=''; f.err=r.codigo==='pin'?'PIN incorrecto. Intenta de nuevo.':r.error; pintar(); const d=$('#pinDots'); if(d) d.classList.add('shake');
+  }
+}
+document.addEventListener('keydown',ev=>{
+  if(flow&&flow.paso==='pin'){ if(/^\d$/.test(ev.key)) tecla(ev.key); else if(ev.key==='Backspace') tecla('x'); return; }
+  const fr=ev.key==='Enter'&&ev.target.closest&&ev.target.closest('.rapida');
+  if(fr){ if(ev.target.tagName==='BUTTON') return; ev.preventDefault();
+    const els=[...fr.querySelectorAll('input:not([type=checkbox]),select,.ops .btn')].filter(x=>!x.closest('[hidden]')); const sig=els[els.indexOf(ev.target)+1]; if(sig) sig.focus(); return; }
+  if(ev.key==='Enter'&&ev.target.tagName==='INPUT'){ const p=ev.target.closest('.persona')?$('[data-act=pinGuardar]'):$('#vista .btn.pri'); if(p){ev.preventDefault(); p.click();} }
+});
+document.addEventListener('input',ev=>{ if(ev.target.dataset.den) recalc(); });
+document.addEventListener('submit',ev=>ev.preventDefault());
+
+/* ---------- administración ---------- */
+async function cargarAdmin(){
+  if(!ADM) return;
+  const r=await API.admin(ADM.p.id,ADM.pin,masDias(E.hoy,-13),E.hoy);
+  if(!ADM) return;
+  if(r.ok){ ADM.data=r; ADM.err=''; } else { ADM.err=r.error; }
+  pintar();
+}
+// Las diferencias de cada día. Todo en centavos; null significa "todavía no se puede saber".
+function cuentas(d,modo){
+  const a=d.ag, todos=modo==='todos', c=d.contifico, reg=d.reg||{ef:0,tc:0,tr:0}, pend=d.pend||{n:0,c:0};
+  const efAnot=a.ef_f+a.ef_s, tcAnot=a.tc_f+a.tc_s;
+  const difAp=d.quedo_antes_c==null?null:d.apertura_c-d.quedo_antes_c;
+  const esperado=todos? d.apertura_c+efAnot-a.pagos-a.ent_dia : (c? d.apertura_c+c.ef+a.ef_s-a.pagos-a.ent_dia : null);
+  const difCaja=d.cerrada&&esperado!=null? d.cierre_c-esperado : null;
+  const efVsCont=todos&&c? c.ef-a.ef_f-reg.ef : null;                       // facturado en Contífico que no se anotó (+) o anotado de más (−)
+  const tcVsLote=todos&&d.cerrada&&d.lote_c!=null? d.lote_c-tcAnot : null;   // lote contra lo anotado
+  const tcVsCont=todos&&c? c.tc-a.tc_f-reg.tc : null;                       // lo mismo que efVsCont, con tarjeta
+  const tcSinExp=d.cerrada&&d.lote_c!=null&&c? d.lote_c-(c.tc-reg.tc)-a.tc_s : null;  // lote sin factura ni explicación
+  return {efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,tcVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre};
+}
+function alertas(d,x,hoy){
+  const f=diaCorto(d.fecha), at=[], ab=Math.abs;
+  if(!d.cerrada&&d.fecha<hoy) at.push(`${f}: la caja no se cerró.`);
+  if(d.tardio) at.push(`${f}: la caja se cerró al día siguiente.`);
+  if(d.cerrada&&d.lote_c==null) at.push(`${f}: se cerró sin el lote Datafast.`);
+  if(x.difAp) at.push(`${f}: al abrir había ${money(d.apertura_c)} y el día anterior quedaron ${money(d.quedo_antes_c)} (${x.difAp>0?'sobran':'faltan'} ${money(ab(x.difAp))}).`);
+  if(x.difCaja!=null&&ab(x.difCaja)>TOL_EF) at.push(`${f}: ${x.difCaja>0?'sobran':'faltan'} ${money(ab(x.difCaja))} en efectivo frente a lo anotado.`);
+  if(x.efVsCont!=null&&ab(x.efVsCont)>TOL_EF) at.push(x.efVsCont>0?`${f}: Contífico tiene ${money(x.efVsCont)} facturados en efectivo que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.efVsCont)} en efectivo "con factura" que Contífico no tiene.`);
+  if(x.tcVsLote!=null&&ab(x.tcVsLote)>TOL_TC) at.push(x.tcVsLote>0?`${f}: el lote Datafast tiene ${money(x.tcVsLote)} más que los cobros con tarjeta anotados.`:`${f}: se anotaron ${money(-x.tcVsLote)} con tarjeta que no están en el lote Datafast.`);
+  if(x.tcVsCont!=null&&ab(x.tcVsCont)>TOL_TC) at.push(x.tcVsCont>0?`${f}: Contífico tiene ${money(x.tcVsCont)} facturados con tarjeta que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.tcVsCont)} con tarjeta "con factura" que Contífico no tiene.`);
+  if(!x.todos&&x.tcSinExp!=null&&x.tcSinExp>TOL_TC) at.push(`${f}: el lote Datafast tiene ${money(x.tcSinExp)} sin factura ni explicación.`);
+  if(x.pend.n) at.push(`${f}: ${x.pend.n} cobro(s) sin factura por ${money(x.pend.c)}. Hay que facturarlos.`);
+  if(d.ag.pagos_sin_recibo) at.push(`${f}: ${d.ag.pagos_sin_recibo} pago(s) sin recibo.`);
+  if(d.anulados) at.push(`${f}: ${d.anulados} movimiento(s) anulado(s).`);
+  return at;
+}
+function htmlAdmin(){
+  if(!ADM) return `<div class="panel"><h2>Administración</h2><p>Aquí se ven las diferencias de cada día, los cobros sin factura y los PIN. Entra con tu PIN de administración.</p><button class="btn pri" data-act="admEntrar">Entrar</button></div>`;
+  if(!ADM.data) return `<div class="panel"><p class="${ADM.err?'aviso bad':'muted'}">${esc(ADM.err||'Cargando…')}</p>${ADM.err?'<button class="btn" data-act="admRecargar">Reintentar</button>':''}</div>`;
+  const D=ADM.data, filas=D.dias.map(d=>({d,x:cuentas(d,D.modo)}));
+  const at=filas.flatMap(({d,x})=>alertas(d,x,D.hoy));
+  const totEnt=D.entregas.reduce((a,e)=>a+e.monto_c,0);
+  const v=(x,cls)=>x==null?'<b class="muted">Pendiente</b>':`<b class="num ${cls||''}">${money(x)}</b>`;
+  const sem=(x,tol)=>x==null?'':(Math.abs(x)>tol?'bad':'ok');
+  let h=`<div class="panel"><div class="fila"><h2>Lo que necesita tu atención</h2><span class="fila"><button class="btn sm" data-act="admRecargar">Actualizar</button><button class="btn sm" data-act="admSalir">Salir</button></span></div>
+    <p class="muted small">Últimos 14 días. El cajero no ve esta pantalla ni las diferencias.</p>
+    ${at.length?`<ul class="at">${at.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p class="aviso ok">Nada pendiente.</p>'}</div>
+    <div class="panel"><div class="fila"><h2>Entregado a administración</h2><b class="num" style="font-family:var(--font-d);font-size:1.4rem">${money(totEnt)}</b></div>
+    ${D.entregas.length?`<dl class="resumen num">${D.entregas.map(e=>`<dt>${esc(e.recibe)}</dt><dd>${money(e.monto_c)}</dd>`).join('')}</dl>`:'<p class="muted">Sin entregas en estos días.</p>'}</div>
+    <div class="panel"><h2>Pendientes de facturar</h2>${D.sin_factura.length?'<div>'+D.sin_factura.map(m=>`<div class="mov f"><span class="muted num small">${esc(diaCorto(m.fecha))}</span><span class="q">${esc(m.detalle)}</span><span class="m num q">${money(m.monto_c)}</span><span class="d">${esc(m.forma)} · ${esc(m.motivo||'')} · anotó ${esc(m.por)} a las ${hora(m.hora)}</span></div>`).join('')+'</div>':'<p class="muted">No hay cobros pendientes de facturar.</p>'}</div>`;
+  h+=filas.map(({d,x})=>`<div class="panel dia"><div class="fila"><h3>${esc(diaLargo(d.fecha))}</h3><span class="pill ${d.cerrada?'off':'on'}">${d.cerrada?'Cerrada por '+esc(d.cerrada_por):'Abierta'}</span></div>
+      <div class="kv">
+        <div><span>Abrió ${esc(d.abierta_por)} con</span>${v(d.apertura_c)}</div>
+        <div><span>Efectivo anotado</span>${v(x.efAnot)}</div>
+        <div><span>Pagos desde el cajón</span>${v(d.ag.pagos)}</div>
+        <div><span>Entregas a administración</span>${v(x.entregas)}</div>
+        <div><span>Contado al cierre</span>${v(d.cierre_c)}</div>
+        <div><span>Diferencia de efectivo</span>${v(x.difCaja,sem(x.difCaja,TOL_EF))}</div>
+        <div><span>Efectivo facturado (Contífico)</span>${v(d.contifico?d.contifico.ef:null)}</div>
+        <div><span>Facturado y no anotado</span>${v(x.efVsCont,sem(x.efVsCont,TOL_EF))}</div>
+        <div><span>Pendiente de facturar</span>${v(x.pend.c,x.pend.c>0?'bad':'ok')}</div>
+        <div><span>Lote Datafast</span>${v(d.lote_c)}</div>
+        <div><span>Tarjeta anotada</span>${v(x.tcAnot)}</div>
+        <div><span>Tarjeta facturada (Contífico)</span>${v(d.contifico?d.contifico.tc:null)}</div>
+        <div><span>Tarjeta sin explicar</span>${v(x.tcSinExp,sem(x.tcSinExp,TOL_TC))}</div>
+      </div></div>`).join('');
+  h+=`<div class="panel"><h2>PIN de cada persona</h2><p class="muted small">El PIN de caja es de 2 números y sirve para saber quién anotó. El de administración es de 4. Tú los creas o los cambias aquí; nadie más puede.</p>
+    ${pinEdit&&pinEdit.ok?`<p class="aviso ok">${esc(pinEdit.ok)}</p>`:''}
+    <div>${E.personas.map(p=>`<div class="persona"><span><b>${esc(p.nombre)}</b> <span class="muted small">· ${p.rol==='admin'?'administración':'caja'} · ${p.tiene_pin?'con PIN':'sin PIN'}</span></span>
+      <button class="btn sm" data-act="pinEdit" data-p="${p.id}">${p.tiene_pin?'Cambiar PIN':'Crear PIN'}</button>
+      ${pinEdit&&pinEdit.id===p.id?`<form><div class="campo"><label for="f-np1">PIN nuevo (${largoPin(p)} números)</label><input type="password" inputmode="numeric" maxlength="${largoPin(p)}" id="f-np1" autocomplete="off"></div><div class="campo"><label for="f-np2">Repítelo</label><input type="password" inputmode="numeric" maxlength="${largoPin(p)}" id="f-np2" autocomplete="off"></div><button type="button" class="btn sm pri" data-act="pinGuardar">Guardar</button><button type="button" class="btn sm" data-act="pinCancel">Cancelar</button><p class="err" id="errPin" style="grid-column:1 / -1"></p></form>`:''}
+    </div>`).join('')}</div></div>`;
+  return h;
+}
+
+/* ---------- arranque ---------- */
+refrescar();
+// Si hay otra pantalla usando la caja, esta se pone al día sola (cuando nadie está a mitad de un registro).
+const escribiendo=()=>{const a=document.activeElement; return !!(a&&a.closest&&a.closest('.rapida'))};
+setInterval(()=>{ if(!flow&&vista==='caja'&&!document.hidden&&!escribiendo()) refrescar(); }, 60000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!flow&&vista==='caja'&&!escribiendo()) refrescar(); });
+</script>
+</body>
+</html>

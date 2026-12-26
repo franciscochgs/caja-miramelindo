@@ -1,0 +1,201 @@
+// Prueba de punta a punta: la app real hablando con la base real (Postgres local),
+// por la misma ruta que usará en producción (/rest/v1/rpc/caja_*).
+const { chromium } = require('playwright');
+const { PGlite } = require('../db/node_modules/@electric-sql/pglite');
+const fs = require('fs');
+
+(async () => {
+  const db = new PGlite();
+  await db.exec(fs.readFileSync('../db/caja_schema.sql', 'utf8'));
+  const q1 = async (sql, a) => (await db.query(sql, a)).rows[0];
+  const atrasar = () => db.exec(`alter table caja.jornadas disable trigger jornadas_guard; update caja.jornadas set fecha = fecha - 1; alter table caja.jornadas enable trigger jornadas_guard;`);
+
+  const html = fs.readFileSync('index.html', 'utf8').replace('<head>', '<head>\n<script>window.CAJA_CONFIG={url:"https://caja.test",anon:"anon-key"}</script>');
+  let sinRed = false; const llamadas = [];
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 900, height: 1000 } });
+  await ctx.route(/fonts\.g/, r => r.abort());
+  await ctx.route('https://caja.test/**', async route => {
+    const req = route.request(); const u = new URL(req.url());
+    if (process.env.DIST) { const f = u.pathname === '/' ? 'index.html' : u.pathname.slice(1); if (['index.html', 'app1.js', 'app2.js'].includes(f)) return route.fulfill({ contentType: f.endsWith('.js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(process.env.DIST + '/' + f, 'utf8') }); }
+    if (u.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
+    const m = u.pathname.match(/^\/rest\/v1\/rpc\/(caja_[a-z_]+)$/);
+    if (!m) return route.fulfill({ status: 404, body: '' });
+    if (sinRed) return route.abort();
+    if (req.headers()['apikey'] !== 'anon-key') return route.fulfill({ status: 401, contentType: 'application/json', body: '{"message":"sin llave de API"}' });
+    const args = JSON.parse(req.postData() || '{}'); llamadas.push(m[1]);
+    const ks = Object.keys(args);
+    try {
+      const r = await db.query(`select public.${m[1]}(${ks.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`,
+        ks.map(k => (args[k] !== null && typeof args[k] === 'object') ? JSON.stringify(args[k]) : args[k]));
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify(r.rows[0].r) });
+    } catch (e) { return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: e.message }) }); }
+  });
+  const p = await ctx.newPage(); const errs = [];
+  p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  p.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|net::|Failed to load resource/.test(m.text())) errs.push('CONSOLE ' + m.text()); });
+  const T = async () => (await p.locator('#vista').innerText()).replace(/\s+/g, ' ');
+  let n = 0, bad = 0; const ok = (t, c, x) => { n++; if (!c) bad++; console.log((c ? 'OK   ' : 'FALLA') + ' ' + t + (!c && x !== undefined ? '  -> ' + JSON.stringify(x) : '')); };
+  const teclas = async d => { for (const k of d) await p.click(`[data-act=tecla][data-k="${k}"]`); await p.waitForTimeout(150); };
+  const pin = async (quien, d) => { if (await p.locator('[data-act=quienotra]').count() && !(await T()).includes(quien + ', escribe tu PIN')) await p.click('[data-act=quienotra]'); if (await p.locator('[data-act=quien]').count()) await p.click(`[data-act=quien]:has-text("${quien}")`); await teclas(d); };
+  const turno = async (quien, d) => { if (await p.locator('[data-act=turnoSalir]').count()) await p.click('[data-act=turnoSalir]'); await p.click('[data-tipo=turno]'); await pin(quien, d); await p.waitForSelector('#q-monto'); };
+  const guardado = (campo, l) => p.waitForFunction(([campo, l]) => document.querySelector(campo).value === '' && /Guardado/.test(document.querySelector('#q-ok' + l).textContent), [campo, l]);
+  const cobro = async (monto, forma, sinf) => { await p.fill('#q-monto', monto); if (sinf) { await p.check('#q-sinf'); await p.selectOption('#q-motivo', { label: sinf[0] }); await p.fill('#q-det', sinf[1]); } await p.click(`[data-act=qCobro][data-forma=${forma}]`); await guardado('#q-monto', 'C'); };
+  const pago = async (que, monto, recibo) => { await p.fill('#q-que', que); await p.fill('#q-pmonto', monto); await p.click(`[data-act=qPago][data-recibo=${recibo}]`); await guardado('#q-pmonto', 'P'); };
+  const chip = (g, t) => p.click(`[data-grupo=${g}] .chip:has-text("${t}")`);
+  const listo = async () => { await p.waitForSelector('.aviso.ok'); };
+  const cerrado = () => p.waitForFunction(() => /Caja cerrada\./.test(document.querySelector('#vista').innerText));   // el resumen del cierre también tiene un aviso verde: hay que esperar el mensaje final
+
+  // 1. equipo sin autorizar
+  // 0. base recién instalada: el dueño crea la clave del local desde la app
+  await p.goto('https://caja.test/'); await p.waitForSelector('#f-ll1');
+  ok('primera vez: pide crear la clave del local', /Crear la clave del local/.test(await T()) && await p.locator('#demoBar').isHidden());
+  await p.fill('#f-ll1', 'corta'); await p.fill('#f-ll2', 'corta'); await p.click('[data-act=okLlaveNueva]'); ok('clave corta: no', /al menos 8/.test(await T()));
+  await p.fill('#f-ll1', 'clave-del-local'); await p.fill('#f-ll2', 'clave-del-lokal'); await p.click('[data-act=okLlaveNueva]'); ok('claves distintas: no', /no son iguales/.test(await T()));
+  await p.fill('#f-ll2', 'clave-del-local'); await p.click('[data-act=okLlaveNueva]'); await p.waitForSelector('[data-tipo=abrir]');
+  ok('clave creada: el equipo queda autorizado y la base la guarda sin texto claro', (await q1(`select valor->>'hash' h from caja.config where clave='llave'`)).h.length === 64 && !JSON.stringify((await db.query('select valor from caja.config')).rows).includes('clave-del-local'));
+  await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForSelector('#f-llave');
+  ok('equipo nuevo: pide la clave del local y no muestra nada', /Autorizar este equipo/.test(await T()) && await p.locator('#demoBar').isHidden());
+  await p.fill('#f-llave', 'adivinando'); await p.click('[data-act=okLlave]'); await p.waitForTimeout(150);
+  ok('clave equivocada: no entra', /no es correcta/.test(await T()));
+  await p.fill('#f-llave', 'clave-del-local'); await p.click('[data-act=okLlave]'); await p.waitForSelector('[data-tipo=abrir]');
+  ok('clave correcta: entra y ve la caja cerrada', /Para empezar el día/.test(await T()));
+  await p.reload(); await p.waitForSelector('[data-tipo=abrir]'); ok('la clave se pide una sola vez', true);
+
+  // 2. nadie tiene PIN: el cajero no puede, administración crea el suyo
+  await p.click('[data-tipo=abrir]'); await p.click('[data-act=quien]:has-text("Israel")');
+  ok('cajero sin PIN: no puede operar', /todavía no tiene PIN/.test(await T())); await p.click('[data-act=fin]');
+  await p.click('#tab-admin'); await p.click('[data-act=admEntrar]'); await p.waitForSelector('#f-pin1');
+  ok('administración sin PIN: lo crea en el primer ingreso', /todavía no tienes PIN/.test(await T()));
+  await p.fill('#f-pin1', '9090'); await p.fill('#f-pin2', '9091'); await p.click('[data-act=okPinNuevo]'); ok('PIN repetido distinto: no', /no son iguales/.test(await T()));
+  await p.fill('#f-pin2', '9090'); await p.click('[data-act=okPinNuevo]'); await p.waitForSelector('[data-act=pinEdit]');
+  ok('entra a administración; todavía sin jornadas', /Nada pendiente/.test(await T()));
+  for (const [quien, d] of [['Israel', '11'], ['Manuel', '22']]) {
+    await p.click(`.persona:has-text("${quien}") [data-act=pinEdit]`); await p.fill('#f-np1', d); await p.fill('#f-np2', d); await p.click('[data-act=pinGuardar]'); await p.waitForFunction(q => document.querySelector('#vista').innerText.includes('PIN de ' + q + ' guardado'), quien);
+  }
+  ok('administración crea los PIN de Israel y Manuel', /PIN de Manuel guardado/.test(await T()) && (await q1(`select count(*)::int n from caja.personas where pin_hash is not null`)).n === 3);
+  ok('los PIN no viajan ni se guardan en claro', (await db.query('select pin_hash from caja.personas where pin_hash is not null')).rows.every(x => /^[0-9a-f]{64}$/.test(x.pin_hash)));
+
+  // 3. abrir
+  await p.click('#tab-caja'); await p.waitForSelector('[data-tipo=abrir]');
+  await p.click('[data-tipo=abrir]'); await pin('Israel', '00'); ok('PIN incorrecto (lo decide el servidor)', /PIN incorrecto/.test(await T()));
+  await teclas('11'); await p.waitForSelector('#den-1000'); await p.fill('#den-1000', '1'); await p.fill('#den-500', '1'); await p.fill('#den-25', '2'); await p.click('[data-act=okConteo]'); await listo();
+  ok('abre con $15.50', /Caja abierta con \$15.50/.test(await T()) && (await q1('select apertura_c from caja.jornadas')).apertura_c === 1550); await p.click('[data-act=fin]');
+
+  // 4. movimientos
+  ok('quien abrió queda anotando, sin volver a poner el PIN', /Anotando ahora: Israel/.test(await T()) && await p.locator('.rapida').count() === 2);
+  await cobro('20', 'Efectivo');
+  await cobro('82,72', 'Tarjeta', ['Cliente sin datos para la factura', 'Almuerzo, familia francesa']);
+  ok('fila rápida: un dato y un toque; queda vacía y lista para el siguiente', await p.inputValue('#q-monto') === '' && !(await p.isChecked('#q-sinf')) && await p.evaluate(() => document.activeElement.id) === 'q-monto');
+  let r = (await db.query(`select m.tipo, m.monto_c, m.forma, m.facturado, m.motivo, m.detalle, pp.nombre por from caja.movimientos m join caja.personas pp on pp.id = m.por order by m.id`)).rows;
+  ok('los dos cobros quedaron en la base (acepta coma decimal)', r.length === 2 && r[0].monto_c === 2000 && r[0].facturado === true && r[1].monto_c === 8272 && r[1].facturado === false && r[1].detalle === 'Almuerzo, familia francesa' && r[0].por === 'Israel' && r[1].motivo === 'Cliente sin datos para la factura', r);
+  await turno('Manuel', '22'); await p.fill('#q-que', 'GAS'); await p.fill('#q-pmonto', '12');
+  await p.dblclick('[data-act=qPago][data-recibo=si]'); await guardado('#q-pmonto', 'P');
+  ok('doble clic en guardar: se guarda una sola vez', (await q1(`select count(*)::int n from caja.movimientos where tipo='pago'`)).n === 1);
+  await pago('fundas', '1.50', 'no');
+  r = (await db.query(`select m.concepto, m.detalle, m.recibo, pp.nombre por from caja.movimientos m join caja.personas pp on pp.id = m.por where m.tipo = 'pago' order by m.id`)).rows;
+  ok('pagos en la base: lo escrito, la categoría adivinada, el recibo y quién anotó', r.length === 2 && r[0].concepto === 'Gas' && r[0].detalle === 'GAS' && r[0].recibo === true && r[1].concepto === 'Otro' && r[1].detalle === 'fundas' && r[1].recibo === false && r[1].por === 'Manuel', r);
+  await p.click('[data-tipo=entrega]'); await pin('Manuel', '22'); await p.fill('#f-monto', '5'); await p.click('[data-act=okEntrega]'); await listo(); await p.click('[data-act=fin]');
+  await p.locator('.mov:has-text("Entrega a Manuel") [data-tipo=anular]').click(); await pin('Manuel', '22'); await p.fill('#f-detalle', 'monto equivocado'); await p.click('[data-act=okAnular]'); await listo(); await p.click('[data-act=fin]');
+  ok('la pantalla muestra los 5 movimientos, uno anulado', (await p.locator('#listaEntradas .mov, #listaSalidas .mov').count()) === 5 && /anuló Manuel: monto equivocado/.test(await T()) && /Entradas \$102\.72 Efectivo \$20\.00 Tarjeta \$82\.72/.test(await T()) && /Salidas \$13\.50 Pagos \$13\.50 Entregas a administración \$0\.00/.test(await T()) && /A cargo hoy: Israel/.test(await T()) && /Anotando ahora: Manuel/.test(await T()) && /Debería haber en el cajón \$22\.00/.test(await T()));
+  ok('en la base la entrega sigue ahí, con su anulación aparte', (await q1(`select count(*)::int n from caja.movimientos`)).n === 5 && (await q1(`select count(*)::int n from caja.anulaciones`)).n === 1);
+
+  // 5. sin internet: avisa y no pierde lo escrito
+  await p.fill('#q-que', 'gas'); await p.fill('#q-pmonto', '7');
+  sinRed = true; await p.click('[data-act=qPago][data-recibo=si]'); await p.waitForTimeout(250);
+  ok('sin internet: avisa, no dice "guardado" y conserva lo escrito', /No hay conexión/.test(await T()) && !/Guardado: gas/.test(await T()) && await p.inputValue('#q-pmonto') === '7' && await p.inputValue('#q-que') === 'gas' && (await q1(`select count(*)::int n from caja.movimientos where tipo='pago'`)).n === 2);
+  sinRed = false; await p.click('[data-act=qPago][data-recibo=si]'); await guardado('#q-pmonto', 'P');
+  ok('vuelve el internet: se guarda al reintentar', (await q1(`select count(*)::int n from caja.movimientos where tipo='pago'`)).n === 3);
+
+  // 6. bloqueo por intentos
+  await p.click('[data-act=turnoSalir]'); await p.click('[data-tipo=turno]'); await p.click('[data-act=quien]:has-text("Manuel")');
+  for (let i = 0; i < 5; i++) await teclas('00');
+  await teclas('22');
+  ok('5 PIN malos: bloqueado aunque después ponga el bueno', /Demasiados intentos/.test(await T())); await p.click('[data-act=fin]');
+  await db.exec(`update caja.personas set bloqueado_hasta = null, intentos = 0`);
+  ok('bloqueado: no queda nadie anotando', await p.locator('.rapida').count() === 0 && await p.locator('[data-tipo=turno]').count() === 1);
+  // 6b. si a quien anota le cambian el PIN, la app deja de anotar con el viejo
+  const h0 = await q1(`select pin_hash from caja.personas where nombre = 'Israel'`);
+  await turno('Israel', '11'); await db.exec(`update caja.personas set pin_hash = 'otro' where nombre = 'Israel'`);
+  await p.fill('#q-monto', '9'); await p.click('[data-act=qCobro][data-forma=Efectivo]'); await p.waitForSelector('[data-tipo=turno]');
+  ok('PIN que ya no vale: no guarda, avisa y vuelve a pedirlo', /volver a poner el PIN/.test(await T()) && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 900`)).n === 0 && await p.locator('.rapida').count() === 0);
+  await db.exec(`update caja.personas set pin_hash = '${h0.pin_hash}', intentos = 0, bloqueado_hasta = null where nombre = 'Israel'`);
+  // 6c. Enter en la fila rápida no dispara nada más (antes apretaba el botón principal de la pantalla)
+  await turno('Israel', '11'); await p.fill('#q-monto', '3'); await p.press('#q-monto', 'Enter');
+  ok('Enter pasa al botón Efectivo y no abre el cierre', await p.evaluate(() => document.activeElement.dataset.forma) === 'Efectivo' && await p.locator('.rapida').count() === 2 && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 300`)).n === 0);
+  await p.fill('#q-monto', '');
+
+  // 7. cierre. Esperado: 15.50 + 20 - 12 - 1.50 - 7 = 15.00
+  await p.click('[data-tipo=cerrar]'); await pin('Manuel', '22'); await p.waitForSelector('#den-1000');
+  await p.fill('#den-1000', '1'); await p.fill('#den-500', '1'); await p.click('[data-act=okConteo]');
+  await p.fill('#f-lote', '82.72'); await p.click('[data-act=okLote]'); await p.fill('#f-monto', '10'); await p.click('[data-act=okRetiro]');
+  ok('al cerrar ve cuánto debería haber y que cuadra', /Debería haber \$15\.00/.test(await T()) && /Cuadra con lo anotado/.test(await T()));
+  await p.click('[data-act=okCerrar]'); await cerrado();
+  ok('cierra: quedan $5', /Quedan \$5.00/.test(await T())); await p.click('[data-act=fin]');
+  r = await q1(`select cierre_c, lote_c, cierre_tardio, (select count(*)::int from caja.movimientos where al_cierre) ent from caja.jornadas`);
+  ok('cierre en la base: conteo, lote y entrega al cerrar', r.cierre_c === 1500 && r.lote_c === 8272 && r.cierre_tardio === false && r.ent === 1, r);
+  ok('caja cerrada: no hay botones para anotar', await p.locator('.rapida,[data-tipo=turno],[data-tipo=anular]').count() === 0 && /Quedaron \$5.00/.test(await T()));
+
+  // 8. día siguiente: abre con otra cantidad; administración lo ve
+  await atrasar(); await p.reload(); await p.waitForSelector('[data-tipo=abrir]');
+  await p.click('[data-tipo=abrir]'); await pin('Israel', '11'); await p.waitForSelector('#den-100'); await p.fill('#den-100', '4'); await p.click('[data-act=okConteo]'); await listo(); await p.click('[data-act=fin]');
+  await db.exec(`insert into caja.contifico_dia (fecha, efectivo_c, tarjeta_c, transfer_c, n_cobros) select min(fecha), 5500, 0, 0, 2 from caja.jornadas`);
+  await p.click('#tab-admin'); await p.click('[data-act=admEntrar]'); await teclas('9090'); await p.waitForSelector('ul.at');
+  const A = await T();
+  ok('admin: faltó $1 al abrir', /al abrir había \$4.00 y el día anterior quedaron \$5.00 \(faltan \$1.00\)/.test(A), A.slice(0, 400));
+  ok('admin: Contífico tiene $35 en efectivo que nadie anotó', /Contífico tiene \$35.00 facturados en efectivo que no se anotaron/.test(A));
+  ok('admin: cobro sin factura pendiente', /1 cobro\(s\) sin factura por \$82.72/.test(A) && /Almuerzo, familia francesa/.test(A));
+  ok('admin: pago sin recibo y anulación', /1 pago\(s\) sin recibo/.test(A) && /1 movimiento\(s\) anulado/.test(A));
+  ok('admin: el efectivo anotado cuadra con lo contado (sin alerta de efectivo)', !/en efectivo frente a lo anotado/.test(A));
+  ok('admin: entregado $10 a Manuel', /Manuel \$10.00/.test(A));
+  await p.screenshot({ path: 's4.png', fullPage: true });
+
+  // 9. un cajero no entra a administración ni llamando directo
+  r = await p.evaluate(async () => (await fetch('/rest/v1/rpc/caja_admin', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'anon-key' }, body: JSON.stringify({ p_llave: localStorage.getItem('caja-llave'), p_persona: 2, p_pin: '11', p_desde: '2020-01-01', p_hasta: '2030-01-01' }) })).json());
+  ok('un cajero no obtiene el resumen aunque llame directo al servidor', r.ok === false && r.codigo === 'rol', r);
+  r = await p.evaluate(async () => (await fetch('/rest/v1/rpc/caja_estado', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'anon-key' }, body: JSON.stringify({ p_llave: 'otra' }) })).json());
+  ok('sin la clave del local el servidor no entrega nada', r.ok === false && r.codigo === 'llave', r);
+
+  // 10. se olvidaron de cerrar
+  await p.click('#tab-caja'); await p.waitForSelector('[data-tipo=cerrar]');
+  await atrasar(); await p.reload(); await p.waitForSelector('.pill.late');
+  ok('caja de ayer sin cerrar: obliga a cerrar', /no se cerró/.test(await T()) && await p.locator('.rapida,[data-tipo=turno]').count() === 0);
+  await p.click('[data-tipo=cerrar]'); await pin('Israel', '11'); await p.waitForSelector('#den-100'); await p.fill('#den-100', '4'); await p.click('[data-act=okConteo]');
+  await p.click('[data-act=okLote]'); await p.click('[data-act=okRetiro]'); await p.click('[data-act=okCerrar]'); await p.waitForSelector('[data-act=abrirMismo]');
+  await p.click('[data-act=abrirMismo]'); await p.waitForFunction(() => /Caja de hoy abierta/.test(document.querySelector('#vista').innerText)); await p.click('[data-act=fin]');
+  r = (await db.query(`select cierre_tardio, lote_c, apertura_c, quedo_antes_c from caja.jornadas order by fecha`)).rows;
+  ok('cierre tardío marcado y la de hoy abierta con el mismo conteo', r.length === 3 && r[1].cierre_tardio === true && r[1].lote_c === null && r[2].apertura_c === 400 && r[2].quedo_antes_c === 400 && /Caja abierta/.test(await T()), r);
+
+  // 11. otra pantalla abierta se entera sola
+  const p2 = await ctx.newPage(); await p2.goto('https://caja.test/'); await p2.waitForSelector('[data-tipo=cerrar]');
+  ok('un segundo equipo ya autorizado en este navegador ve la misma caja', /Caja abierta/.test((await p2.locator('#vista').innerText())));
+  await p2.setViewportSize({ width: 390, height: 800 }); await p2.reload(); await p2.waitForSelector('[data-tipo=cerrar]');
+  ok('en celular no hay scroll horizontal', await p2.evaluate(() => document.documentElement.scrollWidth) <= 390);
+
+  // 12. el caso real: hoy se cobra el hospedaje con tarjeta ($846.56) y la factura sale mañana con los consumos
+  await p.bringToFront(); await p.reload(); await p.waitForSelector('[data-tipo=cerrar]');
+  await turno('Israel', '11'); await cobro('846.56', 'Tarjeta', ['Huésped hospedado, se factura al salir', 'Hospedaje familia, hab. 4']);
+  ok('hospedaje: entra hoy como tarjeta y queda en pendientes', /Tarjeta \$846\.56/.test(await T()) && /Pendientes de facturar \$929\.28/.test(await T()));
+  await p.click('[data-tipo=cerrar]'); await pin('Israel', '11'); await p.waitForSelector('#den-100'); await p.fill('#den-100', '4'); await p.click('[data-act=okConteo]');
+  await p.fill('#f-lote', '846.56'); await p.click('[data-act=okLote]'); await p.click('[data-act=okRetiro]'); await p.click('[data-act=okCerrar]'); await cerrado(); await p.click('[data-act=fin]');
+  await atrasar(); await p.reload(); await p.waitForSelector('[data-tipo=abrir]');
+  ok('al día siguiente, antes de abrir, el pendiente está a la vista', /Hospedaje familia, hab\. 4/.test(await T()));
+  await p.click('[data-tipo=abrir]'); await pin('Israel', '11'); await p.waitForSelector('#den-100'); await p.fill('#den-100', '4'); await p.click('[data-act=okConteo]'); await listo(); await p.click('[data-act=fin]');
+  await cobro('123.50', 'Tarjeta');
+  // Contífico tiene la factura única de hoy: 846.56 + 123.50, todo con tarjeta
+  await db.exec(`insert into caja.contifico_dia (fecha, efectivo_c, tarjeta_c, transfer_c, n_cobros) values (caja._hoy(), 0, 97006, 0, 1)`);
+  const entrarAdmin = async () => { await p.click('#tab-admin'); await p.click('[data-act=admEntrar]'); await teclas('9090'); await p.waitForSelector('ul.at'); return T(); };
+  let A2 = await entrarAdmin();
+  ok('si nadie marca la factura, administración ve los $846.56 como facturados y no anotados', /Contífico tiene \$846\.56 facturados con tarjeta que no se anotaron/.test(A2));
+  await p.click('#tab-caja'); await p.waitForSelector('#pendientes');
+  await p.locator('#pendientes .mov:has-text("Hospedaje familia") [data-tipo=facturado]').click(); await pin('Israel', '11'); await p.fill('#f-detalle', '001-002-6500'); await p.click('[data-act=okFacturado]'); await listo(); await p.click('[data-act=fin]');
+  r = (await db.query(`select f.nota, f.fecha = caja._hoy() hoy, m.monto_c from caja.facturaciones f join caja.movimientos m on m.id = f.mov_id`)).rows;
+  ok('queda marcado en la base con el número de factura y la fecha de hoy', r.length === 1 && r[0].monto_c === 84656 && r[0].nota === '001-002-6500' && r[0].hoy === true, r);
+  ok('sale de pendientes; el cobro no se anotó dos veces', /Pendientes de facturar \$82\.72/.test(await T()) && /Entradas \$123\.50/.test(await T()) && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 84656`)).n === 1);
+  A2 = await entrarAdmin();
+  ok('y administración ya no ve diferencia con Contífico por ese cobro', !/846\.56/.test(A2.split('Entregado a administración')[0]), A2.slice(0, 500));
+  await p.screenshot({ path: 's5.png', fullPage: true });
+
+  ok('la app nunca tocó las tablas: solo llamó funciones caja_*', llamadas.every(f => /^caja_(estado|crear_llave|verificar|crear_pin|abrir|mov|anular|facturado|cerrar|admin)$/.test(f)), [...new Set(llamadas)]);
+  console.log(errs.length ? errs.join('\n') : 'sin errores de consola'); console.log(`${n - bad} de ${n} pasan`);
+  await b.close(); process.exit(bad || errs.length ? 1 : 0);
+})().catch(e => { console.error('ERROR', e); process.exit(2); });

@@ -1,0 +1,9 @@
+{
+  "name": "caja-miramelindo-pruebas",
+  "private": true,
+  "description": "Dependencias de las pruebas de la caja (base local y navegador).",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "playwright": "*"
+  }
+}

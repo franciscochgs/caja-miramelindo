@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caja Miramelindo</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="claude:search" content="Caja diaria del Hotel Spa Miramelindo. El cajero abre la caja contando el efectivo, anota cobros, pagos y entregas a administración con su PIN, y cierra con un conteo a ciegas y el lote Datafast. Administración ve las diferencias contra Contífico, los cobros sin factura y gestiona los PIN. Arqueo de caja, cierre de caja, caja chica.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: una sola columna angosta para el cajero, botones grandes; administración usa fichas por día. */
+:root{
+  --bg:#f2f6f3; --surface:#ffffff; --ink:#15231e; --muted:#586a62; --line:#d3ddd7;
+  --accent:#0f6b55; --accent-ink:#ffffff; --accent-soft:#dcefe8;
+  --warn:#8f5200; --warn-soft:#fbefd9; --bad:#b3261e; --bad-soft:#fbe4e2; --ok:#17633a; --ok-soft:#ddf1e4;
+  --font-d:'Space Grotesk','Segoe UI',system-ui,sans-serif; --font-b:'Inter','Segoe UI',system-ui,sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0e1412; --surface:#17201d; --ink:#e6efea; --muted:#9bada5; --line:#2a3832;
+  --accent:#4cc2a0; --accent-ink:#06201a; --accent-soft:#15332a;
+  --warn:#f0b35a; --warn-soft:#382b12; --bad:#ff8f86; --bad-soft:#3c1a18; --ok:#7dd69c; --ok-soft:#14301f; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0e1412; --surface:#17201d; --ink:#e6efea; --muted:#9bada5; --line:#2a3832;
+  --accent:#4cc2a0; --accent-ink:#06201a; --accent-soft:#15332a;
+  --warn:#f0b35a; --warn-soft:#382b12; --bad:#ff8f86; --bad-soft:#3c1a18; --ok:#7dd69c; --ok-soft:#14301f; color-scheme:dark }
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0}
+img{max-width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-b);font-size:16px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.estrecho{max-width:720px;width:100%;margin-inline:auto}
+.listas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}
+.tot{font-family:var(--font-d);font-size:1.4rem}
+.cajon{display:flex;flex-direction:column;gap:10px;background:var(--bg);border-radius:12px;padding:12px 14px}
+.cajon .mini{border:0;padding:0}
+.mini{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.mini dt{color:var(--muted);font-size:.8rem} .mini dd{margin:0;font-weight:600}
+#vista{display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--font-d);font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:1.5rem} h2{font-size:1.25rem} h3{font-size:1rem}
+p{margin:0}
+.muted{color:var(--muted)} .small{font-size:.875rem}
+.num{font-variant-numeric:tabular-nums}
+.head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px}
+.tabs button{border:0;background:none;color:var(--muted);font:inherit;font-weight:500;padding:8px 14px;border-radius:999px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.demo{background:var(--warn-soft);color:var(--warn);border-radius:var(--r);padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;font-size:.9rem}
+.demo div{min-width:0;flex:1 1 260px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.estado{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-weight:600;font-size:.875rem}
+.pill.on{background:var(--ok-soft);color:var(--ok)} .pill.off{background:var(--line);color:var(--ink)} .pill.late{background:var(--bad-soft);color:var(--bad)}
+.acciones{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media (max-width:560px){.acciones{grid-template-columns:1fr}}
+button{font-family:inherit}
+.btn{min-height:56px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:1rem;font-weight:600;padding:10px 16px;cursor:pointer;text-align:center}
+.btn:hover{border-color:var(--accent)}
+.btn[disabled]{opacity:.55;cursor:progress}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.big{min-height:92px;font-size:1.1rem;display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center}
+.btn.big span{font-weight:400;font-size:.85rem;opacity:.85}
+.btn.link{min-height:0;border:0;background:none;color:var(--accent);padding:4px 0;font-weight:600;text-decoration:underline}
+.btn.sm{min-height:40px;font-size:.9rem;padding:6px 12px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;font-size:.95rem;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.campo{display:flex;flex-direction:column;gap:6px}
+.bloque{display:flex;flex-direction:column;gap:14px}
+label,.lbl{font-weight:600;display:block}
+input[type=text],input[type=number],input[type=password]{width:100%;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:1.1rem;padding:8px 14px}
+input.monto{font-family:var(--font-d);font-size:1.6rem;font-weight:600}
+.err{color:var(--bad);font-weight:600;min-height:1.4em}
+.pin{display:flex;gap:12px;justify-content:center}
+.pin i{width:18px;height:18px;border-radius:50%;border:2px solid var(--muted)} .pin i.f{background:var(--accent);border-color:var(--accent)}
+.teclas{display:grid;grid-template-columns:repeat(3,minmax(0,88px));gap:10px;justify-content:center}
+.teclas .btn{font-family:var(--font-d);font-size:1.4rem}
+.den{display:grid;grid-template-columns:64px 44px minmax(0,1fr) 44px 84px;gap:8px;align-items:center}
+.den b{font-family:var(--font-d)} .den .sub{text-align:right;color:var(--muted)}
+.den input{min-height:44px;text-align:center;padding:4px}
+.den .btn{min-height:44px;padding:0;font-size:1.2rem}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:12px}
+.total b{font-family:var(--font-d);font-size:1.6rem}
+.mov{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.mov:first-of-type{border-top:0}
+.mov.f{grid-template-columns:86px minmax(0,1fr) auto}
+/* Fila rápida: se escribe en la misma lista y cada toque de opción guarda. */
+.rapida{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:2px solid var(--line)}
+/* En cascada, como la hoja: lo primero arriba, lo nuevo al final, y la fila para anotar siempre a la vista debajo. */
+.filas{overflow-y:auto;max-height:min(46vh,420px);overscroll-behavior:contain;padding-right:6px}
+.nueva-fila{margin:0;color:var(--muted);font-size:.8rem;font-weight:600;letter-spacing:.02em}
+.rapida .linea{display:flex;flex-wrap:wrap;gap:8px}
+.rapida .linea>*{flex:1 1 130px;min-width:0}
+.rapida input.monto{font-size:1.35rem;min-height:52px}
+.rapida .ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.rapida .ops .btn{min-height:48px;padding:6px 2px;font-size:.9rem;white-space:nowrap;background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent)}
+.rapida .ops .btn:hover{border-color:var(--accent)}
+.rapida .err{min-height:0}
+.chk{display:flex;gap:10px;align-items:center;font-weight:500;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--accent)}
+select{width:100%;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;padding:8px 12px}
+select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hecho{color:var(--ok);font-weight:600;font-size:.9rem}
+@media (prefers-reduced-motion:no-preference){.mov.nueva{animation:nv 1.6s ease-out} @keyframes nv{from{background:var(--ok-soft)}to{background:transparent}}}
+.mov .q{font-weight:600} .mov .d{grid-column:2 / -1;color:var(--muted);font-size:.875rem}
+.mov.nulo .q,.mov.nulo .m{text-decoration:line-through;color:var(--muted)}
+.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:.75rem;font-weight:600;letter-spacing:.02em}
+.tag.pago{background:var(--warn-soft);color:var(--warn)} .tag.entrega{background:var(--accent-soft);color:var(--accent)}
+.tag.nulo,.tag.sinf{background:var(--bad-soft);color:var(--bad)} .tag.cobro{background:var(--ok-soft);color:var(--ok)}
+.resumen{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;margin:0}
+.resumen dt{color:var(--muted)} .resumen dd{margin:0;text-align:right;font-weight:600}
+.aviso{border-radius:12px;padding:12px 14px;font-weight:500}
+.aviso.bad{background:var(--bad-soft);color:var(--bad)} .aviso.ok{background:var(--ok-soft);color:var(--ok)} .aviso.warn{background:var(--warn-soft);color:var(--warn)}
+.dia{display:flex;flex-direction:column;gap:10px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 16px}
+.kv div{min-width:0} .kv span{display:block;color:var(--muted);font-size:.8rem} .kv b{font-family:var(--font-d);font-size:1.1rem}
+.kv b.bad{color:var(--bad)} .kv b.ok{color:var(--ok)}
+ul.at{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.persona{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.persona:first-of-type{border-top:0}
+.persona form{grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}
+@media (prefers-reduced-motion:no-preference){.shake{animation:sh .3s} @keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div><h1>Caja Miramelindo</h1><p class="muted small" id="fechaHoy"></p></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-caja" data-act="tab" data-tab="caja">Caja</button>
+      <button role="tab" id="tab-admin" data-act="tab" data-tab="admin">Administración</button>
+    </div>
+  </div>
+  <div class="demo" id="demoBar" hidden>
+    <div><b>Prototipo con datos de ejemplo.</b> PIN de prueba: <b>12</b> (administración: <b>1234</b>). Nada de lo que hagas aquí toca la caja real.</div>
+    <span class="fila"><button class="btn sm" data-act="demoDia">Pasar al día siguiente</button><button class="btn sm" data-act="demoReset">Reiniciar</button></span>
+  </div>
+  <div id="vista"><div class="panel"><p class="muted">Cargando la caja…</p></div></div>
+</div>
+
+<script>window.CAJA_CONFIG={"url": "https://ejhdsyfwdqlrmkwqpicz.supabase.co", "anon": "sb_publishable_rWzxLI9AIXzZ4vgHIKWc1A_ZWoXzj_p"}</script>
+<script src="/app1.js"></script>
+<script src="/app2.js"></script>
+
+</body>
+</html>
