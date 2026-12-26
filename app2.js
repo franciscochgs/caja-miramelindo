@@ -81,10 +81,11 @@ function htmlFlow(){
   }
   return `<div class="panel estrecho"><div class="fila"><h2>${TIT[f.tipo]}</h2>${f.paso!=='listo'?'<button class="btn link" data-act="fin">Cancelar</button>':''}</div>${c}</div>`;
 }
+function alEntrar(){ const f=HOJA.ent.find(x=>filaVacia('ent',x))||HOJA.ent[0]; if(f) enfocar('ent',f.k,'ef'); }
 async function trasPin(){
   const f=flow; f.err='';
   if(f.tipo==='admin'){ ADM={p:f.p,pin:f.pin,data:null}; flow=null; vista='admin'; pintar(); await cargarAdmin(); return; }
-  if(f.tipo==='turno'){ TURNO={p:f.p,pin:f.pin}; ULTIMO=null; flow=null; pintar(); const i=$('#q-monto'); if(i) i.focus(); return; }
+  if(f.tipo==='turno'){ TURNO={p:f.p,pin:f.pin}; ULTIMO=null; flow=null; pintar(); alEntrar(); return; }
   if(f.tipo==='abrir'||f.tipo==='cerrar'){ f.paso='conteo'; f.d.tardio=E.estado==='atrasada'; }
   else f.paso=f.tipo;
   pintar();
@@ -103,14 +104,54 @@ async function enviar(boton,accion){
   return r;
 }
 
-async function rapida(boton,e,datos){
-  if(!TURNO||boton.disabled) return null;
-  const ops=[...boton.closest('.rapida').querySelectorAll('.ops .btn')]; ops.forEach(x=>x.disabled=true); e.textContent='';
-  const r=await API.mov(TURNO.p.id,TURNO.pin,datos);
-  if(r.ok) return r;
-  if(['pin','bloqueado','sin_pin','persona'].includes(r.codigo)){ TURNO=null; errGlobal='Hay que volver a poner el PIN para seguir anotando. Lo que estabas escribiendo no se guardó.'; pintar(); errGlobal=''; return null; }
-  if(['cerrada','atrasada'].includes(r.codigo)){ await refrescarSilencioso(); errGlobal=r.error; pintar(); errGlobal=''; return null; }
-  ops.forEach(x=>x.disabled=false); e.textContent=r.error||'No se pudo guardar. Intenta de nuevo.'; return null;
+// Lee una fila de la hoja. Devuelve los movimientos que hay que guardar, o qué falta y en qué casilla.
+function leerFila(g,f){
+  const det=f.det.trim(), mal='solo números, por ejemplo 12.50.';
+  if(g==='sal'){
+    if(!det) return {falta:'Escribe qué se pagó o a quién.',c:'det'};
+    if(!f.monto.trim()) return {falta:'Escribe cuánto se pagó.',c:'monto'};
+    const m=cents(f.monto); if(!(m>0)) return {falta:'Revisa el monto: '+mal,c:'monto'};
+    return {movs:[{c:'monto',txt:`${det}, ${money(m)}, ${f.recibo?'con':'sin'} recibo`,datos:{tipo:'pago',monto_c:m,concepto:conceptoDe(det),detalle:det,recibo:!!f.recibo}}]};
+  }
+  const sinf=E.modo!=='todos'||f.sinf, ms=[];
+  for(const [c,forma] of [['ef','Efectivo'],['tc','Tarjeta'],['tr','Transferencia']]){
+    if(!f[c].trim()) continue; const m=cents(f[c]); if(!(m>0)) return {falta:`Revisa el monto en ${forma}: ${mal}`,c};
+    ms.push({c,txt:`${money(m)} en ${forma.toLowerCase()}`,datos:{tipo:'cobro',monto_c:m,forma,facturado:!sinf,motivo:sinf?f.mot:null,detalle:det}});
+  }
+  if(!ms.length) return {falta:'Escribe el monto en Efectivo, Tarjeta o Transferencia.',c:'ef'};
+  if(sinf&&!f.mot) return {falta:'Elige por qué no hay factura.',c:'mot'};
+  if(sinf&&!det) return {falta:'Escribe en Detalle qué se cobró y a quién.',c:'det'};
+  return {movs:ms,sinf};
+}
+// Guarda una fila. "callado" = se salió de la fila sin Enter: si le falta algo no mueve el cursor, solo la marca.
+// Las filas se envían de una en una y en el orden en que se escribieron (COLA), aunque se aprieten varios Enter seguidos.
+let COLA=Promise.resolve();
+const pintaCaja=()=>{ if(!flow&&vista==='caja') pintar(); };   // si hay otra pantalla abierta (PIN, entrega, cierre) no se le repinta encima
+function guardarFila(g,k,callado){
+  const f=HOJA[g].find(x=>x.k===k), t=TURNO; if(!f||f.ocupada||!t||!E||E.estado!=='abierta'||filaVacia(g,f)) return Promise.resolve(false);
+  const v=leerFila(g,f);
+  if(v.falta){ f.mal=true; AVISO[g]={ok:'',err:(callado?'Hay una fila sin guardar. ':'')+v.falta}; pintaCaja(); if(!callado) enfocar(g,k,v.c); return Promise.resolve(false); }
+  f.ocupada=true; f.mal=false; AVISO[g]={ok:'',err:''}; pintaCaja();
+  const tarea=COLA.then(()=>enviarFila(g,f,v,t)); COLA=tarea.catch(()=>{ f.ocupada=false; }); return tarea;
+}
+async function enviarFila(g,f,v,t){
+  if(TURNO!==t){ f.ocupada=false; pintaCaja(); return false; }   // mientras esperaba su turno se perdió el PIN: la fila queda escrita
+  const ids=[], hechos=[];
+  for(const x of v.movs){
+    const r=await API.mov(t.p.id,t.pin,x.datos);
+    if(!r.ok){
+      f.ocupada=false; f.mal=true; let global='';
+      if(['pin','bloqueado','sin_pin','persona'].includes(r.codigo)){ TURNO=null; global='Hay que volver a poner el PIN para seguir anotando. Lo que escribiste sigue en su fila: cuando entres, aprieta Enter para guardarlo.'; }
+      else if(['cerrada','atrasada'].includes(r.codigo)){ await refrescarSilencioso(); global=r.error; }
+      else AVISO[g]={ok:hechos.length?'Guardado: '+hechos.join(' y ')+'.':'',err:(r.error||'No se pudo guardar. Intenta de nuevo.')+' La fila sigue ahí: aprieta Enter para reintentar.'};
+      if(ids.length){ ULTIMO={ids}; await refrescarSilencioso(); }
+      errGlobal=global; pintaCaja(); errGlobal=''; return false;
+    }
+    f[x.c]=''; ids.push(r.id); hechos.push(x.txt);
+  }
+  const i=HOJA[g].indexOf(f); if(i>=0) HOJA[g].splice(i,1);
+  ULTIMO={ids}; AVISO[g]={ok:'Guardado: '+hechos.join(' y ')+(v.sinf?', pendiente de facturar':'')+'.',err:''};
+  await refrescarSilencioso(); IRFIN=g==='ent'?'listaEntradas':'listaSalidas'; pintaCaja(); return true;
 }
 
 document.addEventListener('click',async ev=>{
@@ -127,9 +168,12 @@ document.addEventListener('click',async ev=>{
     faltaLlave=false; await refrescar();
   }
   else if(a==='okLlave'){ const v=$('#f-llave').value.trim(); if(!v){$('#errLlave').textContent='Escribe la clave.';return;} API.guardarLlave(v); const r=await API.estado(); if(!r.ok){ $('#errLlave').textContent=r.codigo==='llave'?'Esa clave no es correcta.':r.error; return; } E=r; faltaLlave=false; pintar(); }
-  else if(a==='demoReset'){ API.demoReset(); flow=null; ADM=null; TURNO=null; ULTIMO=null; vista='caja'; refrescar(); }
-  else if(a==='demoDia'){ API.demoDia(); flow=null; ADM=null; TURNO=null; ULTIMO=null; vista='caja'; refrescar(); }
-  else if(a==='flow'){ iniciar(b.dataset.tipo,b.dataset.id); }
+  else if(a==='demoReset'){ API.demoReset(); flow=null; ADM=null; TURNO=null; ULTIMO=null; limpiarHoja(); vista='caja'; refrescar(); }
+  else if(a==='demoDia'){ API.demoDia(); flow=null; ADM=null; TURNO=null; ULTIMO=null; limpiarHoja(); vista='caja'; refrescar(); }
+  else if(a==='flow'){
+    if(b.dataset.tipo==='cerrar'&&TURNO){ await COLA; if(hayBorradores()){ NOCIERRA=true; pintar(); return; } }   // espera lo que se esté guardando; el aviso se queda hasta que no haya filas a medias
+    iniciar(b.dataset.tipo,b.dataset.id);
+  }
   else if(a==='fin'){ flow=null; pintar(); }
   else if(a==='quien'){ elegir(Number(b.dataset.p)); pintar(); }
   else if(a==='quienotra'){ f.paso='quien'; f.err=''; pintar(); }
@@ -149,28 +193,6 @@ document.addEventListener('click',async ev=>{
     f.p.tiene_pin=true; f.pin=p1; await trasPin();
   }
   else if(a==='turnoSalir'){ TURNO=null; ULTIMO=null; pintar(); }
-  else if(a==='qSinf'){ $('#q-sinfBloque').hidden=!b.checked; if(b.checked) $('#q-motivo').focus(); }
-  else if(a==='qCobro'){
-    const e=$('#q-errC'), m=cents($('#q-monto').value), sinf=E.modo!=='todos'||$('#q-sinf').checked, mot=$('#q-motivo').value, det=$('#q-det').value.trim(), forma=b.dataset.forma;
-    const falta=(msg,id)=>{e.textContent=msg; $('#q-okC').textContent=''; $(id).focus();};
-    if(!(m>0)) return falta('Escribe cuánto entró.','#q-monto');
-    if(sinf&&!mot) return falta('Elige por qué no hay factura.','#q-motivo');
-    if(sinf&&!det) return falta('Escribe qué se cobró y a quién.','#q-det');
-    const r=await rapida(b,e,{tipo:'cobro',monto_c:m,forma,facturado:!sinf,motivo:sinf?mot:null,detalle:sinf?det:''}); if(!r) return;
-    ['q-monto','q-det'].forEach(id=>$('#'+id).value=''); $('#q-motivo').value=''; if($('#q-sinf')) $('#q-sinf').checked=false;
-    ULTIMO={id:r.id,lista:'C',txt:`Guardado: ${money(m)} en ${forma.toLowerCase()}${sinf?', pendiente de facturar':''}.`};
-    await refrescarSilencioso(); IRFIN='listaEntradas'; pintar(); $('#q-monto').focus();
-  }
-  else if(a==='qPago'){
-    const e=$('#q-errP'), que=$('#q-que').value.trim(), m=cents($('#q-pmonto').value);
-    const falta=(msg,id)=>{e.textContent=msg; $('#q-okP').textContent=''; $(id).focus();};
-    if(!que) return falta('Escribe qué se pagó o a quién.','#q-que');
-    if(!(m>0)) return falta('Escribe cuánto se pagó.','#q-pmonto');
-    const r=await rapida(b,e,{tipo:'pago',monto_c:m,concepto:conceptoDe(que),detalle:que,recibo:b.dataset.recibo==='si'}); if(!r) return;
-    $('#q-que').value=''; $('#q-pmonto').value='';
-    ULTIMO={id:r.id,lista:'P',txt:`Guardado: ${que}, ${money(m)}, ${b.dataset.recibo==='si'?'con':'sin'} recibo.`};
-    await refrescarSilencioso(); IRFIN='listaSalidas'; pintar(); $('#q-que').focus();
-  }
   else if(a==='okAporte'){
     const m=cents($('#f-monto').value); if(!(m>0)) return avisa('Escribe cuánto entra al cajón.');
     if(f.d.recibe==null) return avisa('Indica quién puso la plata.');
@@ -253,12 +275,36 @@ async function tecla(k){
 }
 document.addEventListener('keydown',ev=>{
   if(flow&&flow.paso==='pin'){ if(/^\d$/.test(ev.key)) tecla(ev.key); else if(ev.key==='Backspace') tecla('x'); return; }
-  const fr=ev.key==='Enter'&&ev.target.closest&&ev.target.closest('.rapida');
-  if(fr){ if(ev.target.tagName==='BUTTON') return; ev.preventDefault();
-    const els=[...fr.querySelectorAll('input:not([type=checkbox]),select,.ops .btn')].filter(x=>!x.closest('[hidden]')); const sig=els[els.indexOf(ev.target)+1]; if(sig) sig.focus(); return; }
+  const d=ev.target.dataset;
+  if(d&&d.g){   // dentro de la hoja: Enter guarda la fila y baja, las flechas suben y bajan, Esc borra la fila
+    const g=d.g, k=Number(d.k), h=HOJA[g], i=h.findIndex(x=>x.k===k), f=h[i]; if(!f) return;
+    if(ev.key==='Enter'){ ev.preventDefault();
+      if(filaVacia(g,f)){ if(h[i+1]) enfocar(g,h[i+1].k,d.c); return; }
+      if(leerFila(g,f).falta){ guardarFila(g,k); return; }
+      ajustarHoja(); const sig=h[i+1], c=g==='sal'?'det':(d.c==='mot'||d.c==='sinf'?'ef':d.c);   // entradas: baja en la misma columna, como en Excel; salidas: vuelve a Detalle
+      if(!celda(g,sig.k,c)) pintar();
+      enfocar(g,sig.k,c); guardarFila(g,k); return; }
+    if((ev.key==='ArrowDown'||ev.key==='ArrowUp')&&ev.target.tagName==='INPUT'){ const o=h[i+(ev.key==='ArrowDown'?1:-1)]; if(o){ ev.preventDefault(); enfocar(g,o.k,d.c); } return; }
+    if(ev.key==='Escape'){ ev.preventDefault(); Object.assign(f,filaNueva(g),{k:f.k}); NK--; AVISO[g]={ok:'',err:''}; pintar(); return; }
+    return;
+  }
   if(ev.key==='Enter'&&ev.target.tagName==='INPUT'){ const p=ev.target.closest('.persona')?$('[data-act=pinGuardar]'):$('#vista .btn.pri'); if(p){ev.preventDefault(); p.click();} }
 });
-document.addEventListener('input',ev=>{ if(ev.target.dataset.den) recalc(); });
+document.addEventListener('input',ev=>{
+  const d=ev.target.dataset; if(d.den) return recalc();
+  if(!d.g) return;
+  const g=d.g, h=HOJA[g], f=h.find(x=>x.k===Number(d.k)); if(!f) return;
+  f[d.c]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;
+  if(f.mal){ f.mal=false; const fila=ev.target.closest('.borr'); if(fila) fila.classList.remove('mal'); }
+  if(d.c==='sinf'){ if(!f.sinf) f.mot=''; pintar(); if(f.sinf) enfocar(g,f.k,'mot'); return; }
+  if(!filaVacia(g,h[h.length-1])){ ajustarHoja(); pintar(); }   // siempre queda una fila vacía al final
+});
+// Al salir de una fila (clic o Tab a otra parte), si está completa se guarda sola.
+document.addEventListener('focusout',ev=>{
+  const d=ev.target.dataset; if(!d||!d.g) return; const g=d.g, k=Number(d.k);
+  setTimeout(()=>{ const a=document.activeElement; if(a&&a.dataset&&a.dataset.g===g&&Number(a.dataset.k)===k) return; guardarFila(g,k,true); },0);
+});
+window.addEventListener('beforeunload',ev=>{ if(TURNO&&hayBorradores()){ ev.preventDefault(); ev.returnValue=''; } });
 document.addEventListener('submit',ev=>ev.preventDefault());
 
 /* ---------- administración ---------- */
@@ -342,6 +388,6 @@ function htmlAdmin(){
 /* ---------- arranque ---------- */
 refrescar();
 // Si hay otra pantalla usando la caja, esta se pone al día sola (cuando nadie está a mitad de un registro).
-const escribiendo=()=>{const a=document.activeElement; return !!(a&&a.closest&&a.closest('.rapida'))};
+const escribiendo=()=>{const a=document.activeElement; return !!(a&&a.dataset&&a.dataset.g)};
 setInterval(()=>{ if(!flow&&vista==='caja'&&!document.hidden&&!escribiendo()) refrescar(); }, 60000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!flow&&vista==='caja'&&!escribiendo()) refrescar(); });

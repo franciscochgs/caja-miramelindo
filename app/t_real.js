@@ -37,10 +37,11 @@ const fs = require('fs');
   let n = 0, bad = 0; const ok = (t, c, x) => { n++; if (!c) bad++; console.log((c ? 'OK   ' : 'FALLA') + ' ' + t + (!c && x !== undefined ? '  -> ' + JSON.stringify(x) : '')); };
   const teclas = async d => { for (const k of d) await p.click(`[data-act=tecla][data-k="${k}"]`); await p.waitForTimeout(150); };
   const pin = async (quien, d) => { if (await p.locator('[data-act=quienotra]').count() && !(await T()).includes(quien + ', escribe tu PIN')) await p.click('[data-act=quienotra]'); if (await p.locator('[data-act=quien]').count()) await p.click(`[data-act=quien]:has-text("${quien}")`); await teclas(d); };
-  const turno = async (quien, d) => { if (await p.locator('[data-act=turnoSalir]').count()) await p.click('[data-act=turnoSalir]'); await p.click('[data-tipo=turno]'); await pin(quien, d); await p.waitForSelector('#q-monto'); };
-  const guardado = (campo, l) => p.waitForFunction(([campo, l]) => document.querySelector(campo).value === '' && /Guardado/.test(document.querySelector('#q-ok' + l).textContent), [campo, l]);
-  const cobro = async (monto, forma, sinf) => { await p.fill('#q-monto', monto); if (sinf) { await p.check('#q-sinf'); await p.selectOption('#q-motivo', { label: sinf[0] }); await p.fill('#q-det', sinf[1]); } await p.click(`[data-act=qCobro][data-forma=${forma}]`); await guardado('#q-monto', 'C'); };
-  const pago = async (que, monto, recibo) => { await p.fill('#q-que', que); await p.fill('#q-pmonto', monto); await p.click(`[data-act=qPago][data-recibo=${recibo}]`); await guardado('#q-pmonto', 'P'); };
+  const turno = async (quien, d) => { if (await p.locator('[data-act=turnoSalir]').count()) await p.click('[data-act=turnoSalir]'); await p.click('[data-tipo=turno]'); await pin(quien, d); await p.waitForSelector('#h-ent-0-ef'); };
+  const guardado = (campo, l) => p.waitForFunction(([campo, l]) => document.querySelector(campo).value === '' && /Guardado/.test(document.querySelector('#q-ok' + l).textContent) && !document.querySelector('.borr.ocupada'), [campo, l]);
+  const COL = { Efectivo: 'ef', Tarjeta: 'tc', Transferencia: 'tr' };
+  const cobro = async (monto, forma, sinf) => { const c = '#h-ent-0-' + COL[forma]; await p.fill(c, monto); if (sinf) { await p.check('#h-ent-0-sinf'); await p.selectOption('#h-ent-0-mot', { label: sinf[0] }); await p.fill('#h-ent-0-det', sinf[1]); } await p.press(c, 'Enter'); await guardado(c, 'C'); };
+  const pago = async (que, monto, recibo) => { await p.fill('#h-sal-0-det', que); await p.fill('#h-sal-0-monto', monto); if (recibo === 'si') await p.check('#h-sal-0-recibo'); await p.press('#h-sal-0-monto', 'Enter'); await guardado('#h-sal-0-monto', 'P'); };
   const chip = (g, t) => p.click(`[data-grupo=${g}] .chip:has-text("${t}")`);
   const listo = async () => { await p.waitForSelector('.aviso.ok'); };
   const cerrado = () => p.waitForFunction(() => /Caja cerrada\./.test(document.querySelector('#vista').innerText));   // el resumen del cierre también tiene un aviso verde: hay que esperar el mensaje final
@@ -82,15 +83,15 @@ const fs = require('fs');
   ok('abre con $15.50', /Caja abierta con \$15.50/.test(await T()) && (await q1('select apertura_c from caja.jornadas')).apertura_c === 1550); await p.click('[data-act=fin]');
 
   // 4. movimientos
-  ok('quien abrió queda anotando, sin volver a poner el PIN', /Anotando ahora: Israel/.test(await T()) && await p.locator('.rapida').count() === 2);
+  ok('quien abrió queda anotando, sin volver a poner el PIN', /Anotando ahora: Israel/.test(await T()) && await p.locator('.borr').count() === 6);
   await cobro('20', 'Efectivo');
   await cobro('82,72', 'Tarjeta', ['Cliente sin datos para la factura', 'Almuerzo, familia francesa']);
-  ok('fila rápida: un dato y un toque; queda vacía y lista para el siguiente', await p.inputValue('#q-monto') === '' && !(await p.isChecked('#q-sinf')) && await p.evaluate(() => document.activeElement.id) === 'q-monto');
+  ok('hoja: el monto y Enter; la fila queda vacía y el cursor en la misma columna de la fila siguiente', await p.inputValue('#h-ent-0-tc') === '' && await p.inputValue('#h-ent-0-det') === '' && !(await p.isChecked('#h-ent-0-sinf')) && await p.evaluate(() => document.activeElement.id) === 'h-ent-0-tc');
   let r = (await db.query(`select m.tipo, m.monto_c, m.forma, m.facturado, m.motivo, m.detalle, pp.nombre por from caja.movimientos m join caja.personas pp on pp.id = m.por order by m.id`)).rows;
   ok('los dos cobros quedaron en la base (acepta coma decimal)', r.length === 2 && r[0].monto_c === 2000 && r[0].facturado === true && r[1].monto_c === 8272 && r[1].facturado === false && r[1].detalle === 'Almuerzo, familia francesa' && r[0].por === 'Israel' && r[1].motivo === 'Cliente sin datos para la factura', r);
-  await turno('Manuel', '22'); await p.fill('#q-que', 'GAS'); await p.fill('#q-pmonto', '12');
-  await p.dblclick('[data-act=qPago][data-recibo=si]'); await guardado('#q-pmonto', 'P');
-  ok('doble clic en guardar: se guarda una sola vez', (await q1(`select count(*)::int n from caja.movimientos where tipo='pago'`)).n === 1);
+  await turno('Manuel', '22'); await p.fill('#h-sal-0-det', 'GAS'); await p.fill('#h-sal-0-monto', '12'); await p.check('#h-sal-0-recibo');
+  await p.focus('#h-sal-0-monto'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await guardado('#h-sal-0-monto', 'P');
+  ok('Enter dos veces seguidas: se guarda una sola vez', (await q1(`select count(*)::int n from caja.movimientos where tipo='pago'`)).n === 1);
   await pago('fundas', '1.50', 'no');
   r = (await db.query(`select m.concepto, m.detalle, m.recibo, pp.nombre por from caja.movimientos m join caja.personas pp on pp.id = m.por where m.tipo = 'pago' order by m.id`)).rows;
   ok('pagos en la base: lo escrito, la categoría adivinada, el recibo y quién anotó', r.length === 2 && r[0].concepto === 'Gas' && r[0].detalle === 'GAS' && r[0].recibo === true && r[1].concepto === 'Otro' && r[1].detalle === 'fundas' && r[1].recibo === false && r[1].por === 'Manuel', r);
@@ -106,10 +107,10 @@ const fs = require('fs');
   ok('en pantalla: va en Entradas, no cuenta como venta por forma de pago y sube lo que debería haber', /Entradas \$105\.72 Efectivo \$20\.00 Tarjeta \$82\.72 Transferencia \$0\.00 De administración \$3\.00/.test(await T()) && /\+ De administración \$3\.00/.test(await T()) && /Debería haber en el cajón \$25\.00/.test(await T()), (await T()).slice(0, 600));
 
   // 5. sin internet: avisa y no pierde lo escrito
-  await p.fill('#q-que', 'gas'); await p.fill('#q-pmonto', '7');
-  sinRed = true; await p.click('[data-act=qPago][data-recibo=si]'); await p.waitForTimeout(250);
-  ok('sin internet: avisa, no dice "guardado" y conserva lo escrito', /No hay conexión/.test(await T()) && !/Guardado: gas/.test(await T()) && await p.inputValue('#q-pmonto') === '7' && await p.inputValue('#q-que') === 'gas' && (await q1(`select count(*)::int n from caja.movimientos where tipo='pago'`)).n === 2);
-  sinRed = false; await p.click('[data-act=qPago][data-recibo=si]'); await guardado('#q-pmonto', 'P');
+  await p.fill('#h-sal-0-det', 'gas'); await p.fill('#h-sal-0-monto', '7'); await p.check('#h-sal-0-recibo');
+  sinRed = true; await p.press('#h-sal-0-monto', 'Enter'); await p.waitForTimeout(250);
+  ok('sin internet: avisa, no dice "guardado", conserva lo escrito y marca la fila', /No hay conexión/.test(await T()) && /La fila sigue ahí/.test(await T()) && !/Guardado: gas/.test(await T()) && await p.inputValue('#h-sal-0-monto') === '7' && await p.inputValue('#h-sal-0-det') === 'gas' && await p.isChecked('#h-sal-0-recibo') && await p.locator('#listaSalidas .borr.mal').count() === 1 && (await q1(`select count(*)::int n from caja.movimientos where tipo='pago'`)).n === 2);
+  sinRed = false; await p.press('#h-sal-0-monto', 'Enter'); await guardado('#h-sal-0-monto', 'P');
   ok('vuelve el internet: se guarda al reintentar', (await q1(`select count(*)::int n from caja.movimientos where tipo='pago'`)).n === 3);
 
   // 6. bloqueo por intentos
@@ -118,17 +119,31 @@ const fs = require('fs');
   await teclas('22');
   ok('5 PIN malos: bloqueado aunque después ponga el bueno', /Demasiados intentos/.test(await T())); await p.click('[data-act=fin]');
   await db.exec(`update caja.personas set bloqueado_hasta = null, intentos = 0`);
-  ok('bloqueado: no queda nadie anotando', await p.locator('.rapida').count() === 0 && await p.locator('[data-tipo=turno]').count() === 1);
+  ok('bloqueado: no queda nadie anotando', await p.locator('.borr').count() === 0 && await p.locator('[data-tipo=turno]').count() === 1);
   // 6b. si a quien anota le cambian el PIN, la app deja de anotar con el viejo
   const h0 = await q1(`select pin_hash from caja.personas where nombre = 'Israel'`);
   await turno('Israel', '11'); await db.exec(`update caja.personas set pin_hash = 'otro' where nombre = 'Israel'`);
-  await p.fill('#q-monto', '9'); await p.click('[data-act=qCobro][data-forma=Efectivo]'); await p.waitForSelector('[data-tipo=turno]');
-  ok('PIN que ya no vale: no guarda, avisa y vuelve a pedirlo', /volver a poner el PIN/.test(await T()) && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 900`)).n === 0 && await p.locator('.rapida').count() === 0);
+  await p.fill('#h-ent-0-ef', '9'); await p.press('#h-ent-0-ef', 'Enter'); await p.waitForSelector('[data-tipo=turno]');
+  ok('PIN que ya no vale: no guarda, avisa y vuelve a pedirlo', /volver a poner el PIN/.test(await T()) && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 900`)).n === 0 && await p.locator('.borr').count() === 0);
   await db.exec(`update caja.personas set pin_hash = '${h0.pin_hash}', intentos = 0, bloqueado_hasta = null where nombre = 'Israel'`);
-  // 6c. Enter en la fila rápida no dispara nada más (antes apretaba el botón principal de la pantalla)
-  await turno('Israel', '11'); await p.fill('#q-monto', '3.33'); await p.press('#q-monto', 'Enter');
-  ok('Enter pasa al botón Efectivo y no abre el cierre', await p.evaluate(() => document.activeElement.dataset.forma) === 'Efectivo' && await p.locator('.rapida').count() === 2 && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 333`)).n === 0);
-  await p.fill('#q-monto', '');
+  // 6c. lo que se escribió antes de perder el PIN sigue en su fila; y Enter en una fila vacía no dispara nada
+  await turno('Israel', '11');
+  ok('al volver a entrar, lo escrito sigue en su fila sin guardarse solo', await p.inputValue('#h-ent-0-ef') === '9' && await p.evaluate(() => document.activeElement.id) === 'h-ent-1-ef' && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 900`)).n === 0);
+  await p.press('#h-ent-0-ef', 'Escape'); const nAntes = (await q1(`select count(*)::int n from caja.movimientos`)).n;
+  await p.press('#h-ent-0-ef', 'Enter'); await p.waitForTimeout(150);
+  ok('Enter en una fila vacía no guarda ni abre el cierre', await p.locator('.borr').count() === 6 && await p.locator('[data-act=tecla],[data-act=okConteo]').count() === 0 && (await q1(`select count(*)::int n from caja.movimientos`)).n === nAntes);
+  // 6d. como en la hoja: cinco montos seguidos en la misma columna, solo número y Enter, sin esperar a que guarde
+  await p.click('#h-ent-0-tr'); for (const v of ['1.11', '2.22', '3.33', '4.44', '5.55']) { await p.keyboard.type(v); await p.keyboard.press('Enter'); }
+  await p.waitForFunction(() => document.querySelectorAll('#listaEntradas .mov').length === 8 && !document.querySelector('.borr.ocupada'));
+  r = (await db.query(`select m.monto_c, m.forma, m.facturado, pp.nombre por from caja.movimientos m join caja.personas pp on pp.id = m.por where m.monto_c in (111,222,333,444,555) order by m.id`)).rows;
+  ok('cinco Enter seguidos: se guardan los cinco, una vez cada uno y en el orden en que se escribieron', r.map(x => x.monto_c).join() === '111,222,333,444,555' && r.every(x => x.forma === 'Transferencia' && x.facturado && x.por === 'Israel') && await p.evaluate(() => document.activeElement.id) === 'h-ent-0-tr' && await p.inputValue('#h-ent-0-tr') === '', r);
+  // 6e. una fila completa que se deja sin Enter (clic en otra lista) se guarda sola; y con una a medias no deja cerrar
+  await p.fill('#h-ent-0-tr', '6.66'); await p.click('#h-sal-0-det'); await p.waitForFunction(() => document.querySelectorAll('#listaEntradas .mov').length === 9 && !document.querySelector('.borr.ocupada'));
+  ok('fila completa sin Enter: se guarda sola al salir', (await q1(`select count(*)::int n from caja.movimientos where monto_c = 666 and forma = 'Transferencia'`)).n === 1);
+  await p.fill('#h-sal-0-det', 'a medias'); await p.click('[data-tipo=cerrar]'); await p.waitForTimeout(150);
+  ok('fila a medias: no deja cerrar y lo dice', /filas escritas sin guardar/.test(await T()) && await p.locator('[data-act=tecla],[data-act=okConteo]').count() === 0);
+  await p.press('#h-sal-0-det', 'Escape');
+  ok('al borrar la fila a medias, el aviso se va', !/filas escritas sin guardar/.test(await T()));
 
   // 7. cierre. Esperado: 15.50 + 20 + 3 (ingreso de administración) - 12 - 1.50 - 7 = 18.00
   await p.click('[data-tipo=cerrar]'); await pin('Manuel', '22'); await p.waitForSelector('#den-1000');
@@ -139,7 +154,7 @@ const fs = require('fs');
   ok('cierra: quedan $5', /Quedan \$5.00/.test(await T())); await p.click('[data-act=fin]');
   r = await q1(`select cierre_c, lote_c, cierre_tardio, (select count(*)::int from caja.movimientos where al_cierre) ent from caja.jornadas`);
   ok('cierre en la base: conteo, lote y entrega al cerrar', r.cierre_c === 1800 && r.lote_c === 8272 && r.cierre_tardio === false && r.ent === 1, r);
-  ok('caja cerrada: no hay botones para anotar', await p.locator('.rapida,[data-tipo=turno],[data-tipo=anular]').count() === 0 && /Quedaron \$5.00/.test(await T()));
+  ok('caja cerrada: no hay botones para anotar', await p.locator('.borr,[data-tipo=turno],[data-tipo=anular]').count() === 0 && /Quedaron \$5.00/.test(await T()));
 
   // 8. día siguiente: abre con otra cantidad; administración lo ve
   await atrasar(); await p.reload(); await p.waitForSelector('[data-tipo=abrir]');
@@ -164,7 +179,7 @@ const fs = require('fs');
   // 10. se olvidaron de cerrar
   await p.click('#tab-caja'); await p.waitForSelector('[data-tipo=cerrar]');
   await atrasar(); await p.reload(); await p.waitForSelector('.pill.late');
-  ok('caja de ayer sin cerrar: obliga a cerrar', /no se cerró/.test(await T()) && await p.locator('.rapida,[data-tipo=turno]').count() === 0);
+  ok('caja de ayer sin cerrar: obliga a cerrar', /no se cerró/.test(await T()) && await p.locator('.borr,[data-tipo=turno]').count() === 0);
   await p.click('[data-tipo=cerrar]'); await pin('Israel', '11'); await p.waitForSelector('#den-100'); await p.fill('#den-100', '4'); await p.click('[data-act=okConteo]');
   await p.click('[data-act=okLote]'); await p.click('[data-act=okRetiro]'); await p.click('[data-act=okCerrar]'); await p.waitForSelector('[data-act=abrirMismo]');
   await p.click('[data-act=abrirMismo]'); await p.waitForFunction(() => /Caja de hoy abierta/.test(document.querySelector('#vista').innerText)); await p.click('[data-act=fin]');

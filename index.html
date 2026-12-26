@@ -194,6 +194,7 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 
 /* ---------- entradas y salidas ---------- */
 .listas{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
+@media (min-width:1000px){.listas{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
 .listas .panel{container-type:inline-size}
 #listaEntradas>.fila h2,#listaSalidas>.fila h2{display:flex;align-items:center;gap:10px}
 #listaEntradas>.fila h2::before,#listaSalidas>.fila h2::before{content:"";flex:none;width:34px;height:34px;border-radius:10px;background:var(--accent-soft) var(--ib-entra) center/18px no-repeat}
@@ -201,7 +202,7 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 #listaEntradas .tot{color:var(--accent)} #listaSalidas .tot{color:var(--ink)}
 #pendientes>.fila .tot{color:var(--bad)}
 .listas .panel>p.muted{border:1px dashed var(--line-2);border-radius:var(--r-s);padding:18px;text-align:center;background:var(--campo);font-size:.95rem}
-.filas{overflow-y:auto;max-height:min(46vh,420px);overscroll-behavior:contain;margin-right:-10px;padding-right:10px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.filas{overflow-y:auto;max-height:min(62vh,640px);overscroll-behavior:contain;margin-right:-10px;padding-right:10px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
 .mov{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
 .mov:first-of-type{border-top:0}
 .mov.f{grid-template-columns:86px minmax(0,1fr) auto}
@@ -216,27 +217,33 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 .tag.pago{background:var(--neutro-soft);color:var(--muted)} .tag.entrega,.tag.aporte{background:var(--accent-soft);color:var(--accent)}
 .tag.nulo,.tag.sinf{background:var(--bad-soft);color:var(--bad)} .tag.cobro{background:var(--accent-soft);color:var(--accent)}
 
-/* Fila rápida: se escribe en la misma lista y cada toque de opción guarda. En cascada, como la hoja: la fila para anotar queda debajo. */
-.rapida{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
-.nueva-fila{margin:0;color:var(--muted);font-size:.8125rem;font-weight:600}
-.rapida .linea{display:flex;flex-wrap:wrap;gap:8px}
-.rapida .linea>*{flex:1 1 130px;min-width:0}
-.rapida input.monto{font-size:1.5rem;min-height:52px}
-.rapida .ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
-.rapida .ops .btn{min-height:48px;padding:6px;font-size:.92rem;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--surface);border-color:var(--line-2);color:var(--accent)}
-.rapida .ops .btn::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
-@media (hover:hover){.rapida .ops .btn:hover{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}}
-.rapida .ops .btn:active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.rapida .ops [data-forma=Efectivo]{--ic:var(--i-billete)} .rapida .ops [data-forma=Tarjeta]{--ic:var(--i-tarjeta)} .rapida .ops [data-forma=Transferencia]{--ic:var(--i-transfer)}
-.rapida .ops [data-recibo=si]{--ic:var(--i-recibo-si)} .rapida .ops [data-recibo=no]{--ic:var(--i-recibo-no)}
-.rapida .err{min-height:0}
 .hecho{color:var(--accent);font-weight:600;font-size:.9rem}
-#qCobro{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;row-gap:10px;align-items:center}
-#qCobro>*{grid-column:1 / -1}
-#qCobro>#q-monto{grid-column:1} #qCobro>.chk{grid-column:2}
-@container (max-width:430px){
-  #qCobro>#q-monto,#qCobro>.chk{grid-column:1 / -1}
-  .rapida .ops .btn{flex-direction:column;gap:3px;min-height:60px;font-size:.8rem;padding:6px 2px}
+/* La hoja: cada lista es una tabla como la de Excel. Arriba lo ya guardado, debajo las filas vacías para escribir.
+   Se escribe el monto en su columna y Enter guarda la fila y baja a la siguiente. */
+.hoja{--cols:minmax(0,1fr) 86px 86px 86px 62px}
+.hoja.sal{--cols:minmax(0,1fr) 92px 58px 62px}
+.hoja .hfila{display:grid;grid-template-columns:var(--cols);column-gap:6px;align-items:center;padding:0;min-height:38px;border-top:1px solid var(--line)}
+.hoja .hfila.cab{position:sticky;top:0;z-index:1;min-height:32px;border-top:0;border-bottom:1px solid var(--line-2);background:var(--surface);color:var(--muted);font-size:.78rem;font-weight:600}
+.hoja .hfila.cab+.hfila{border-top:0}
+.hoja .n{text-align:right} .hoja .c-x,.hoja .c-r{text-align:center;font-size:.85rem}
+.hoja .c-det{min-width:0;overflow-wrap:anywhere;font-size:.92rem;line-height:1.35;padding:7px 0}
+.hoja .c-det .h{display:inline-block;width:40px;font-size:.82rem} .hoja .c-det .por{font-size:.82rem}
+.hoja .mov .q{font-weight:600} .hoja .mov .m{font-weight:600;font-size:.95rem}
+.hoja .c-r .no{color:var(--bad);font-weight:600}
+.hoja .mov .btn.link{font-size:.82rem}
+.hoja .borr{border-top-color:transparent;min-height:42px}
+.hoja .borr input[type=text],.hoja .borr select{min-height:36px;padding:4px 8px;font-size:.95rem;border-radius:7px;background:var(--surface)}
+.hoja .borr input.n{font-weight:600;font-variant-numeric:tabular-nums;padding:4px 7px}
+.hoja .borr .chk{justify-content:center;min-height:36px;gap:0}
+.hoja .borr select{grid-column:1 / -1;margin:0 0 6px}
+.hoja .borr.mal input[type=text],.hoja .borr.mal select{border-color:var(--bad);background:var(--bad-soft)}
+.hoja .borr.ocupada{opacity:.55}
+.hoja-pie{margin-top:10px;display:grid;gap:4px} .hoja-pie p{margin:0} .hoja-pie .err{min-height:0}
+@container (max-width:420px){
+  .hoja{--cols:repeat(3,minmax(0,1fr)) 52px} .hoja.sal{--cols:minmax(0,1fr) 52px 52px}
+  .hoja .hfila>:first-child{grid-column:1 / -1} .hoja .hfila.cab>:first-child{display:none}
+  .hoja .mov .c-det{padding-bottom:0} .hoja .mov{padding-bottom:6px}
+  .hoja .borr{padding:4px 0;row-gap:4px;border-top-color:var(--line)}
 }
 
 /* ---------- avisos, resúmenes y administración ---------- */

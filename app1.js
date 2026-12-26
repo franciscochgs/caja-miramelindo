@@ -184,8 +184,17 @@ const API = CFG ? remoto() : demo();
 /* ---------- estado de la pantalla ---------- */
 let E=null, vista='caja', flow=null, ADM=null, errGlobal='', faltaLlave=false, pinEdit=null;
 // Quien está anotando: pone su PIN una vez y queda en memoria hasta que cambie de persona, se cierre la caja o se recargue la página.
-let TURNO=null, ULTIMO=null, IRFIN=null;
-const RAPIDOS=['q-monto','q-sinf','q-motivo','q-det','q-que','q-pmonto'];
+let TURNO=null, ULTIMO=null, IRFIN=null, NK=0, NOCIERRA=false;
+// La hoja: filas que se están escribiendo y todavía no se guardan. Viven aquí (no en la pantalla) para que
+// ningún repintado ni cambio de pantalla las borre. "ent" = entradas, "sal" = salidas.
+const VACIAS=3, HOJA={ent:[],sal:[]}, AVISO={ent:{ok:'',err:''},sal:{ok:'',err:''}};
+const filaNueva=g=>g==='ent'?{k:++NK,det:'',ef:'',tc:'',tr:'',sinf:false,mot:'',mal:false,ocupada:false}:{k:++NK,det:'',monto:'',recibo:false,mal:false,ocupada:false};
+const filaVacia=(g,f)=>g==='ent'? !(f.det.trim()||f.ef.trim()||f.tc.trim()||f.tr.trim()||f.sinf) : !(f.det.trim()||f.monto.trim()||f.recibo);
+function ajustarHoja(){ for(const g of ['ent','sal']){ const h=HOJA[g]; while(h.length<VACIAS||!filaVacia(g,h[h.length-1])) h.push(filaNueva(g)); } }
+const hayBorradores=()=>['ent','sal'].some(g=>HOJA[g].some(f=>!filaVacia(g,f)));
+function limpiarHoja(){ HOJA.ent=[]; HOJA.sal=[]; AVISO.ent={ok:'',err:''}; AVISO.sal={ok:'',err:''}; }
+const celda=(g,k,c)=>document.querySelector(`#vista [data-g="${g}"][data-k="${k}"][data-c="${c}"]`);
+function enfocar(g,k,c){ const el=celda(g,k,c); if(el&&!el.disabled){ el.focus(); if(el.select&&el.type==='text') el.select(); } return el; }
 const quitaTildes=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 // Adivina la categoría de un pago por lo que se escribió. Si no reconoce nada, queda en "Otro".
 function conceptoDe(texto){
@@ -220,14 +229,14 @@ function pintar(){
   else if(!E) h=`<div class="panel"><p class="${errGlobal?'aviso bad':'muted'}">${esc(errGlobal||'Cargando la caja…')}</p>${errGlobal?'<button class="btn" data-act="reintentar">Reintentar</button>':''}</div>`;
   else {
     $('#fechaHoy').textContent=diaLargo(E.hoy);
-    h=(errGlobal?`<p class="aviso bad">${esc(errGlobal)}</p>`:'')+(flow?htmlFlow():(vista==='admin'?htmlAdmin():htmlCaja()));
+    if(!hayBorradores()) NOCIERRA=false;
+    h=(errGlobal?`<p class="aviso bad">${esc(errGlobal)}</p>`:'')+(NOCIERRA&&!flow&&vista==='caja'?'<p class="aviso bad">Hay filas escritas sin guardar en la lista. Guárdalas con Enter, o bórralas con Esc, antes de cerrar la caja.</p>':'')+(flow?htmlFlow():(vista==='admin'?htmlAdmin():htmlCaja()));
   }
-  const antes={}; RAPIDOS.forEach(id=>{const el=document.getElementById(id); if(el) antes[id]=el.type==='checkbox'?el.checked:el.value;});
-  const sc={}; document.querySelectorAll('.filas').forEach(x=>{sc[x.parentElement.id]={top:x.scrollTop,fin:x.scrollHeight-x.scrollTop-x.clientHeight<8};});
+  const a=document.activeElement, fo=a&&a.dataset&&a.dataset.g?{g:a.dataset.g,k:a.dataset.k,c:a.dataset.c,s:a.type==='text'?a.selectionStart:null,e:a.type==='text'?a.selectionEnd:null}:null;
+  const sc={}; const pid=x=>x.closest('.panel').id; document.querySelectorAll('.filas').forEach(x=>{sc[pid(x)]={top:x.scrollTop,fin:x.scrollHeight-x.scrollTop-x.clientHeight<8};});
   $('#vista').innerHTML=h;
-  document.querySelectorAll('.filas').forEach(x=>{const a=sc[x.parentElement.id]; if(!a||a.fin||IRFIN===x.parentElement.id) x.scrollTop=x.scrollHeight; else x.scrollTop=a.top;}); IRFIN=null;
-  RAPIDOS.forEach(id=>{const el=document.getElementById(id); if(el&&id in antes){ if(el.type==='checkbox') el.checked=antes[id]; else el.value=antes[id]; }});
-  const sf=$('#q-sinf'), sb=$('#q-sinfBloque'); if(sf&&sb) sb.hidden=!sf.checked;
+  document.querySelectorAll('.filas').forEach(x=>{const a=sc[pid(x)]; if(!a||a.fin||IRFIN===pid(x)) x.scrollTop=x.scrollHeight; else x.scrollTop=a.top;}); IRFIN=null;
+  if(fo){ const el=celda(fo.g,fo.k,fo.c); if(el&&!el.disabled){ el.focus({preventScroll:true}); if(fo.s!=null) try{el.setSelectionRange(fo.s,fo.e);}catch(_){} } }
   if(flow&&flow.paso==='conteo') recalc();
   const f=$('#vista [data-foco]'); if(f) f.focus();
 }
@@ -300,7 +309,8 @@ function tituloMov(m){
   if(m.tipo==='aporte') return 'Puso '+esc(m.recibe)+(m.detalle?' · '+esc(m.detalle):'');
   return 'Entrega a '+esc(m.recibe)+(m.al_cierre?' (al cerrar)':'');
 }
-// Dos listas, como en la hoja: lo que entró y lo que salió, con sus totales al día.
+// Dos listas, como en la hoja de Excel: lo que entró y lo que salió, con sus totales al día.
+// Cada lista es una tabla: arriba lo guardado, debajo filas vacías para seguir escribiendo.
 function htmlMovs(editable){
   const viv=E.movs.filter(m=>!m.anulado), s=f=>viv.filter(f).reduce((a,m)=>a+m.monto_c,0);
   const orden=(a,b)=>a.hora<b.hora?-1:a.hora>b.hora?1:a.id-b.id;   // lo primero arriba, lo nuevo al final
@@ -308,39 +318,53 @@ function htmlMovs(editable){
   const ent=E.movs.filter(entra).sort(orden), sal=E.movs.filter(m=>!entra(m)).sort(orden);
   const ef=s(m=>m.tipo==='cobro'&&m.forma==='Efectivo'), tc=s(m=>m.tipo==='cobro'&&m.forma==='Tarjeta'), tr=s(m=>m.tipo==='cobro'&&m.forma==='Transferencia');
   const pg=s(m=>m.tipo==='pago'), en=s(m=>m.tipo==='entrega'), ad=s(m=>m.tipo==='aporte');
-  const fila=m=>{
-    const tit=m.tipo==='cobro'? esc(m.forma)+(m.detalle?' · '+esc(m.detalle):'') : tituloMov(m);
-    const tags=(m.anulado?'<span class="tag nulo">Anulado</span> ':'')+(m.tipo==='cobro'?(!m.facturado&&!m.anulado?(m.facturado_despues?'<span class="tag cobro">Facturado después</span> ':'<span class="tag sinf">Sin factura</span> '):''):`<span class="tag ${m.tipo}">${m.tipo==='pago'?'Pago':m.tipo==='aporte'?'Ingreso':'Entrega'}</span> `);
-    const extra=m.tipo==='pago'?(m.detalle&&m.concepto!=='Otro'?' · '+esc(m.concepto.toLowerCase()):'')+(m.recibo?' · con recibo':' · sin recibo'):(m.tipo==='cobro'&&!m.facturado?' · '+esc((m.motivo||'').toLowerCase()):'');
-    return `<div class="mov ${m.anulado?'nulo':''} ${ULTIMO&&ULTIMO.id===m.id?'nueva':''}"><span class="muted num">${hora(m.hora)}</span><span class="q">${tit}</span><span class="m num q">${money(m.monto_c)}</span>
-      <span class="d">${tags}${esc(m.por)}${extra}${m.anulado?' · anuló '+esc(m.anulado.por)+': '+esc(m.anulado.motivo):''}
-      ${!m.anulado&&editable?` · <button class="btn link" data-act="flow" data-tipo="anular" data-id="${m.id}">Anular</button>`:''}</span></div>`;
-  };
-  const mini=pares=>`<dl class="mini num">${pares.map(([k,v])=>`<div><dt>${k}</dt><dd>${money(v)}</dd></div>`).join('')}</dl>`;
-  // Filas para anotar en la misma lista. El toque en la forma de pago (o en con/sin recibo) guarda la fila.
   const rapido=editable&&E.estado==='abierta'&&TURNO, todos=E.modo==='todos';
-  const hecho=l=>`<p class="hecho" role="status" id="q-ok${l}">${ULTIMO&&ULTIMO.lista===l?esc(ULTIMO.txt):''}</p>`;
-  const filaCobro=!rapido?'':`<form class="rapida" id="qCobro" autocomplete="off"><p class="nueva-fila">Siguiente entrada</p>
-      <input class="monto num" type="text" inputmode="decimal" id="q-monto" placeholder="0.00" aria-label="Cuánto entró">
-      ${todos?`<label class="chk"><input type="checkbox" id="q-sinf" data-act="qSinf"> No se hizo la factura</label>`:''}
-      <div class="bloque" id="q-sinfBloque" ${todos?'hidden':''} style="gap:8px">
-        <select id="q-motivo" aria-label="Por qué no hay factura"><option value="">¿Por qué no hay factura?</option>${MOTIVOS.map(o=>`<option>${esc(o)}</option>`).join('')}</select>
-        <input type="text" id="q-det" maxlength="200" placeholder="Qué se cobró y a quién" aria-label="Qué se cobró y a quién">
-      </div>
-      <div class="ops">${FORMAS.map(f=>`<button type="button" class="btn" data-act="qCobro" data-forma="${f}">${f}</button>`).join('')}</div>
-      <p class="err" id="q-errC"></p>${hecho('C')}</form>`;
-  const filaPago=!rapido?'':`<form class="rapida" id="qPago" autocomplete="off"><p class="nueva-fila">Siguiente salida</p>
-      <div class="linea"><input type="text" id="q-que" maxlength="200" placeholder="Qué se pagó o a quién" aria-label="Qué se pagó o a quién" style="flex:3 1 200px">
-        <input class="monto num" type="text" inputmode="decimal" id="q-pmonto" placeholder="0.00" aria-label="Cuánto se pagó"></div>
-      <div class="ops"><button type="button" class="btn" data-act="qPago" data-recibo="si">Con recibo</button><button type="button" class="btn" data-act="qPago" data-recibo="no">Sin recibo</button></div>
-      <p class="err" id="q-errP"></p>${hecho('P')}</form>`;
+  if(rapido) ajustarHoja();
+  const cls=m=>`hfila mov ${m.anulado?'nulo':''} ${ULTIMO&&ULTIMO.ids.includes(m.id)?'nueva':''}`;
+  const anular=m=>!m.anulado&&editable?`<button class="btn link" data-act="flow" data-tipo="anular" data-id="${m.id}">Anular</button>`:'';
+  const pie=(m,hay)=>` <span class="muted por">${hay?'· ':''}${esc(m.por)}</span>`+(m.anulado?` <span class="muted">· anuló ${esc(m.anulado.por)}: ${esc(m.anulado.motivo)}</span>`:'');
+  const nulo=m=>m.anulado?'<span class="tag nulo">Anulado</span> ':'';
+  const det=(m,dentro,hay=true)=>`<span class="c-det" title="${esc(hora(m.hora))} · anotó ${esc(m.por)}"><span class="muted num h">${hora(m.hora)}</span>${dentro}${pie(m,hay)}</span>`;   // el title dice quién anotó aunque la casilla sea angosta
+  const filaE=m=>{
+    const cobro=m.tipo==='cobro', col=cobro?FORMAS.indexOf(m.forma):0;
+    const tags=nulo(m)+(cobro?(!m.facturado&&!m.anulado?(m.facturado_despues?'<span class="tag cobro">Facturado después</span> ':'<span class="tag sinf">Sin factura</span> '):''):'<span class="tag aporte">Ingreso</span> ');
+    const txt=cobro?esc(m.detalle||''):tituloMov(m), extra=cobro&&!m.facturado&&m.motivo?` <span class="muted">· ${esc(m.motivo.toLowerCase())}</span>`:'';
+    return `<div class="${cls(m)}">${det(m,`${tags}<span class="q">${txt}</span>${extra}`,!!(tags||txt))}${[0,1,2].map(i=>`<span class="n num ${i===col?'m':''}">${i===col?money(m.monto_c):''}</span>`).join('')}<span class="c-x">${anular(m)}</span></div>`;
+  };
+  const filaS=m=>{
+    const pago=m.tipo==='pago', tags=nulo(m)+(pago?'':'<span class="tag entrega">Entrega</span> ');
+    const extra=pago&&m.detalle&&m.concepto!=='Otro'&&m.concepto.toLowerCase()!==m.detalle.trim().toLowerCase()?` <span class="muted">· ${esc(m.concepto.toLowerCase())}</span>`:'';
+    return `<div class="${cls(m)}">${det(m,`${tags}<span class="q">${tituloMov(m)}</span>${extra}`)}<span class="n num m">${money(m.monto_c)}</span><span class="c-r">${pago?(m.recibo?'Sí':'<span class="no">No</span>'):''}</span><span class="c-x">${anular(m)}</span></div>`;
+  };
+  // Filas para escribir. Lo escrito está en HOJA; aquí solo se dibuja.
+  const at=(g,f,i,c)=>`id="h-${g}-${i}-${c}" data-g="${g}" data-k="${f.k}" data-c="${c}" ${f.ocupada?'disabled':''}`;
+  const txt=(g,f,i,c,ph,al,cl='',mas='')=>`<input type="text" class="${cl}" ${at(g,f,i,c)} value="${esc(f[c])}" placeholder="${ph}" aria-label="${al}" autocomplete="off" ${mas}>`;
+  const num=(g,f,i,c,al)=>txt(g,f,i,c,'',al,'num n','inputmode="decimal"');
+  const chk=(g,f,i,c,al)=>`<label class="chk"><input type="checkbox" ${at(g,f,i,c)} ${f[c]?'checked':''} aria-label="${al}"></label>`;
+  const borrE=(f,i)=>{ const sinf=!todos||f.sinf;
+    return `<div class="hfila borr ${f.mal?'mal':''} ${f.ocupada?'ocupada':''}" data-fila="ent" data-k="${f.k}">
+      ${txt('ent',f,i,'det',sinf?'Qué se cobró y a quién':'Detalle','Detalle de la entrada','','maxlength="200"')}
+      ${num('ent',f,i,'ef','Efectivo')}${num('ent',f,i,'tc','Tarjeta')}${num('ent',f,i,'tr','Transferencia')}
+      ${todos?chk('ent',f,i,'sinf','No se hizo la factura'):'<span></span>'}
+      ${sinf?`<select ${at('ent',f,i,'mot')} aria-label="Por qué no hay factura"><option value="">¿Por qué no hay factura?</option>${MOTIVOS.map(o=>`<option ${o===f.mot?'selected':''}>${esc(o)}</option>`).join('')}</select>`:''}
+    </div>`; };
+  const borrS=(f,i)=>`<div class="hfila borr ${f.mal?'mal':''} ${f.ocupada?'ocupada':''}" data-fila="sal" data-k="${f.k}">
+      ${txt('sal',f,i,'det','Qué se pagó o a quién','Qué se pagó o a quién','','maxlength="200"')}${num('sal',f,i,'monto','Cuánto se pagó')}
+      ${chk('sal',f,i,'recibo','Hay recibo')}<span></span></div>`;
+  const mini=pares=>`<dl class="mini num">${pares.map(([k,v])=>`<div><dt>${k}</dt><dd>${money(v)}</dd></div>`).join('')}</dl>`;
+  const hoja=(g,cab,filas,borr,vacio)=>(filas.length||rapido)
+    ? `<div class="hoja ${g}"><div class="filas"><div class="hfila cab">${cab}</div>${filas.join('')}${rapido?borr.join(''):''}</div></div>`
+    : `<p class="muted">${vacio}</p>`;
+  const pieHoja=(g,l,ayuda)=>!rapido?'':`<div class="hoja-pie"><p class="err" id="q-err${l}">${esc(AVISO[g].err)}</p><p class="hecho" role="status" id="q-ok${l}">${esc(AVISO[g].ok)}</p><p class="muted small">${ayuda}</p></div>`;
   return `<div class="listas">
     <div class="panel" id="listaEntradas"><div class="fila"><h2>Entradas</h2><b class="num tot">${money(ef+tc+tr+ad)}</b></div>
       ${mini([['Efectivo',ef],['Tarjeta',tc],['Transferencia',tr],...(ad?[['De administración',ad]]:[])])}
-      ${ent.length?'<div class="filas">'+ent.map(fila).join('')+'</div>':'<p class="muted">Todavía no hay entradas.</p>'}${filaCobro}</div>
+      ${hoja('ent',`<span>Detalle</span><span class="n">Efectivo</span><span class="n">Tarjeta</span><span class="n">Transf.</span><span class="c-x">${rapido&&todos?'Sin fact.':''}</span>`,ent.map(filaE),HOJA.ent.map(borrE),'Todavía no hay entradas.')}
+      ${pieHoja('ent','C','Escribe el monto en su columna y aprieta <b>Enter</b> (o pasa a otra fila): se guarda sola y baja a la siguiente.')}</div>
     <div class="panel" id="listaSalidas"><div class="fila"><h2>Salidas</h2><b class="num tot">${money(pg+en)}</b></div>
       ${mini([['Pagos',pg],['Entregas a administración',en]])}
-      ${sal.length?'<div class="filas">'+sal.map(fila).join('')+'</div>':'<p class="muted">Todavía no hay salidas.</p>'}${filaPago}</div>
+      ${hoja('sal',`<span>Detalle</span><span class="n">Monto</span><span class="c-r">Recibo</span><span class="c-x"></span>`,sal.map(filaS),HOJA.sal.map(borrS),'Todavía no hay salidas.')}
+      ${pieHoja('sal','P','Escribe qué se pagó y el monto, marca si hay recibo y aprieta <b>Enter</b> (o pasa a otra fila).')}</div>
   </div>`;
 }
 
