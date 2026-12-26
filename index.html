@@ -238,6 +238,10 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 .hoja .borr select{grid-column:1 / -1;margin:0 0 6px}
 .hoja .borr.mal input[type=text],.hoja .borr.mal select{border-color:var(--bad);background:var(--bad-soft)}
 .hoja .borr.ocupada{opacity:.55}
+.hoja .empezar{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 10px;width:100%;margin-top:8px;padding:12px;min-height:52px;border:1.5px dashed var(--llamar-2);border-radius:var(--r-s);background:#FFF8E8;color:var(--ink);font:inherit;cursor:pointer;text-align:center}
+.hoja .empezar b{font-weight:600} .hoja .empezar span{color:var(--muted);font-size:.85rem}
+.hoja .empezar:focus-visible{outline:none;box-shadow:var(--anillo)}
+@media (hover:hover){.hoja .empezar:hover{background:var(--llamar);border-style:solid;border-color:var(--llamar)} .hoja .empezar:hover span{color:var(--ink)}}
 .hoja-pie{margin-top:10px;display:grid;gap:4px} .hoja-pie p{margin:0} .hoja-pie .err{min-height:0}
 @container (max-width:420px){
   .hoja{--cols:repeat(3,minmax(0,1fr)) 52px} .hoja.sal{--cols:minmax(0,1fr) 52px 52px}

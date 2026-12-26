@@ -237,6 +237,10 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 .hoja .borr select{grid-column:1 / -1;margin:0 0 6px}
 .hoja .borr.mal input[type=text],.hoja .borr.mal select{border-color:var(--bad);background:var(--bad-soft)}
 .hoja .borr.ocupada{opacity:.55}
+.hoja .empezar{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 10px;width:100%;margin-top:8px;padding:12px;min-height:52px;border:1.5px dashed var(--llamar-2);border-radius:var(--r-s);background:#FFF8E8;color:var(--ink);font:inherit;cursor:pointer;text-align:center}
+.hoja .empezar b{font-weight:600} .hoja .empezar span{color:var(--muted);font-size:.85rem}
+.hoja .empezar:focus-visible{outline:none;box-shadow:var(--anillo)}
+@media (hover:hover){.hoja .empezar:hover{background:var(--llamar);border-style:solid;border-color:var(--llamar)} .hoja .empezar:hover span{color:var(--ink)}}
 .hoja-pie{margin-top:10px;display:grid;gap:4px} .hoja-pie p{margin:0} .hoja-pie .err{min-height:0}
 @container (max-width:420px){
   .hoja{--cols:repeat(3,minmax(0,1fr)) 52px} .hoja.sal{--cols:minmax(0,1fr) 52px 52px}
@@ -634,18 +638,20 @@ function htmlMovs(editable){
       ${txt('sal',f,i,'det','Qué se pagó o a quién','Qué se pagó o a quién','','maxlength="200"')}${num('sal',f,i,'monto','Cuánto se pagó')}
       ${chk('sal',f,i,'recibo','Hay recibo')}<span></span></div>`;
   const mini=pares=>`<dl class="mini num">${pares.map(([k,v])=>`<div><dt>${k}</dt><dd>${money(v)}</dd></div>`).join('')}</dl>`;
-  const hoja=(g,cab,filas,borr,vacio)=>(filas.length||rapido)
-    ? `<div class="hoja ${g}"><div class="filas"><div class="hfila cab">${cab}</div>${filas.join('')}${rapido?borr.join(''):''}</div></div>`
+  // Con la caja abierta y nadie anotando, la hoja igual se ve, con una fila que invita a empezar (pide el PIN).
+  const invita=editable&&E.estado==='abierta'&&!TURNO;
+  const hoja=(g,cab,filas,borr,vacio,que)=>(filas.length||rapido||invita)
+    ? `<div class="hoja ${g}"><div class="filas"><div class="hfila cab">${cab}</div>${filas.join('')}${rapido?borr.join(''):''}${invita?`<button class="empezar" data-act="flow" data-tipo="turno" data-lista="${g}"><b>Toca aquí para anotar ${que}</b><span>Te pide tu PIN una sola vez</span></button>`:''}</div></div>`
     : `<p class="muted">${vacio}</p>`;
   const pieHoja=(g,l,ayuda)=>!rapido?'':`<div class="hoja-pie"><p class="err" id="q-err${l}">${esc(AVISO[g].err)}</p><p class="hecho" role="status" id="q-ok${l}">${esc(AVISO[g].ok)}</p><p class="muted small">${ayuda}</p></div>`;
   return `<div class="listas">
     <div class="panel" id="listaEntradas"><div class="fila"><h2>Entradas</h2><b class="num tot">${money(ef+tc+tr+ad)}</b></div>
       ${mini([['Efectivo',ef],['Tarjeta',tc],['Transferencia',tr],...(ad?[['De administración',ad]]:[])])}
-      ${hoja('ent',`<span>Detalle</span><span class="n">Efectivo</span><span class="n">Tarjeta</span><span class="n">Transf.</span><span class="c-x">${rapido&&todos?'Sin fact.':''}</span>`,ent.map(filaE),HOJA.ent.map(borrE),'Todavía no hay entradas.')}
+      ${hoja('ent',`<span>Detalle</span><span class="n">Efectivo</span><span class="n">Tarjeta</span><span class="n">Transf.</span><span class="c-x">${rapido&&todos?'Sin fact.':''}</span>`,ent.map(filaE),HOJA.ent.map(borrE),'Todavía no hay entradas.','una entrada')}
       ${pieHoja('ent','C','Escribe el monto en su columna y aprieta <b>Enter</b> (o pasa a otra fila): se guarda sola y baja a la siguiente.')}</div>
     <div class="panel" id="listaSalidas"><div class="fila"><h2>Salidas</h2><b class="num tot">${money(pg+en)}</b></div>
       ${mini([['Pagos',pg],['Entregas a administración',en]])}
-      ${hoja('sal',`<span>Detalle</span><span class="n">Monto</span><span class="c-r">Recibo</span><span class="c-x"></span>`,sal.map(filaS),HOJA.sal.map(borrS),'Todavía no hay salidas.')}
+      ${hoja('sal',`<span>Detalle</span><span class="n">Monto</span><span class="c-r">Recibo</span><span class="c-x"></span>`,sal.map(filaS),HOJA.sal.map(borrS),'Todavía no hay salidas.','una salida')}
       ${pieHoja('sal','P','Escribe qué se pagó y el monto, marca si hay recibo y aprieta <b>Enter</b> (o pasa a otra fila).')}</div>
   </div>`;
 }
@@ -733,7 +739,8 @@ function htmlFlow(){
   }
   return `<div class="panel estrecho"><div class="fila"><h2>${TIT[f.tipo]}</h2>${f.paso!=='listo'?'<button class="btn link" data-act="fin">Cancelar</button>':''}</div>${c}</div>`;
 }
-function alEntrar(){ const f=HOJA.ent.find(x=>filaVacia('ent',x))||HOJA.ent[0]; if(f) enfocar('ent',f.k,'ef'); }
+let ENTRA='ent';   // desde qué lista se tocó "anotar": ahí va el cursor al entrar
+function alEntrar(){ const g=ENTRA; ENTRA='ent'; const f=HOJA[g].find(x=>filaVacia(g,x))||HOJA[g][0]; if(f) enfocar(g,f.k,g==='ent'?'ef':'det'); }
 async function trasPin(){
   const f=flow; f.err='';
   if(f.tipo==='admin'){ ADM={p:f.p,pin:f.pin,data:null}; flow=null; vista='admin'; pintar(); await cargarAdmin(); return; }
@@ -824,6 +831,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='demoDia'){ API.demoDia(); flow=null; ADM=null; TURNO=null; ULTIMO=null; limpiarHoja(); vista='caja'; refrescar(); }
   else if(a==='flow'){
     if(b.dataset.tipo==='cerrar'&&TURNO){ await COLA; if(hayBorradores()){ NOCIERRA=true; pintar(); return; } }   // espera lo que se esté guardando; el aviso se queda hasta que no haya filas a medias
+    if(b.dataset.tipo==='turno') ENTRA=b.dataset.lista==='sal'?'sal':'ent';
     iniciar(b.dataset.tipo,b.dataset.id);
   }
   else if(a==='fin'){ flow=null; pintar(); }

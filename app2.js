@@ -81,7 +81,8 @@ function htmlFlow(){
   }
   return `<div class="panel estrecho"><div class="fila"><h2>${TIT[f.tipo]}</h2>${f.paso!=='listo'?'<button class="btn link" data-act="fin">Cancelar</button>':''}</div>${c}</div>`;
 }
-function alEntrar(){ const f=HOJA.ent.find(x=>filaVacia('ent',x))||HOJA.ent[0]; if(f) enfocar('ent',f.k,'ef'); }
+let ENTRA='ent';   // desde qué lista se tocó "anotar": ahí va el cursor al entrar
+function alEntrar(){ const g=ENTRA; ENTRA='ent'; const f=HOJA[g].find(x=>filaVacia(g,x))||HOJA[g][0]; if(f) enfocar(g,f.k,g==='ent'?'ef':'det'); }
 async function trasPin(){
   const f=flow; f.err='';
   if(f.tipo==='admin'){ ADM={p:f.p,pin:f.pin,data:null}; flow=null; vista='admin'; pintar(); await cargarAdmin(); return; }
@@ -172,6 +173,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='demoDia'){ API.demoDia(); flow=null; ADM=null; TURNO=null; ULTIMO=null; limpiarHoja(); vista='caja'; refrescar(); }
   else if(a==='flow'){
     if(b.dataset.tipo==='cerrar'&&TURNO){ await COLA; if(hayBorradores()){ NOCIERRA=true; pintar(); return; } }   // espera lo que se esté guardando; el aviso se queda hasta que no haya filas a medias
+    if(b.dataset.tipo==='turno') ENTRA=b.dataset.lista==='sal'?'sal':'ent';
     iniciar(b.dataset.tipo,b.dataset.id);
   }
   else if(a==='fin'){ flow=null; pintar(); }

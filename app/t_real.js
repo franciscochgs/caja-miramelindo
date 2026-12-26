@@ -37,7 +37,7 @@ const fs = require('fs');
   let n = 0, bad = 0; const ok = (t, c, x) => { n++; if (!c) bad++; console.log((c ? 'OK   ' : 'FALLA') + ' ' + t + (!c && x !== undefined ? '  -> ' + JSON.stringify(x) : '')); };
   const teclas = async d => { for (const k of d) await p.click(`[data-act=tecla][data-k="${k}"]`); await p.waitForTimeout(150); };
   const pin = async (quien, d) => { if (await p.locator('[data-act=quienotra]').count() && !(await T()).includes(quien + ', escribe tu PIN')) await p.click('[data-act=quienotra]'); if (await p.locator('[data-act=quien]').count()) await p.click(`[data-act=quien]:has-text("${quien}")`); await teclas(d); };
-  const turno = async (quien, d) => { if (await p.locator('[data-act=turnoSalir]').count()) await p.click('[data-act=turnoSalir]'); await p.click('[data-tipo=turno]'); await pin(quien, d); await p.waitForSelector('#h-ent-0-ef'); };
+  const turno = async (quien, d) => { if (await p.locator('[data-act=turnoSalir]').count()) await p.click('[data-act=turnoSalir]'); await p.click('.btn[data-tipo=turno]'); await pin(quien, d); await p.waitForSelector('#h-ent-0-ef'); };
   const guardado = (campo, l) => p.waitForFunction(([campo, l]) => document.querySelector(campo).value === '' && /Guardado/.test(document.querySelector('#q-ok' + l).textContent) && !document.querySelector('.borr.ocupada'), [campo, l]);
   const COL = { Efectivo: 'ef', Tarjeta: 'tc', Transferencia: 'tr' };
   const cobro = async (monto, forma, sinf) => { const c = '#h-ent-0-' + COL[forma]; await p.fill(c, monto); if (sinf) { await p.check('#h-ent-0-sinf'); await p.selectOption('#h-ent-0-mot', { label: sinf[0] }); await p.fill('#h-ent-0-det', sinf[1]); } await p.press(c, 'Enter'); await guardado(c, 'C'); };
@@ -114,12 +114,12 @@ const fs = require('fs');
   ok('vuelve el internet: se guarda al reintentar', (await q1(`select count(*)::int n from caja.movimientos where tipo='pago'`)).n === 3);
 
   // 6. bloqueo por intentos
-  await p.click('[data-act=turnoSalir]'); await p.click('[data-tipo=turno]'); await p.click('[data-act=quien]:has-text("Manuel")');
+  await p.click('[data-act=turnoSalir]'); await p.click('.btn[data-tipo=turno]'); await p.click('[data-act=quien]:has-text("Manuel")');
   for (let i = 0; i < 5; i++) await teclas('00');
   await teclas('22');
   ok('5 PIN malos: bloqueado aunque después ponga el bueno', /Demasiados intentos/.test(await T())); await p.click('[data-act=fin]');
   await db.exec(`update caja.personas set bloqueado_hasta = null, intentos = 0`);
-  ok('bloqueado: no queda nadie anotando', await p.locator('.borr').count() === 0 && await p.locator('[data-tipo=turno]').count() === 1);
+  ok('bloqueado: no queda nadie anotando', await p.locator('.borr').count() === 0 && await p.locator('.btn[data-tipo=turno]').count() === 1 && await p.locator('.hoja .empezar').count() === 2);
   // 6b. si a quien anota le cambian el PIN, la app deja de anotar con el viejo
   const h0 = await q1(`select pin_hash from caja.personas where nombre = 'Israel'`);
   await turno('Israel', '11'); await db.exec(`update caja.personas set pin_hash = 'otro' where nombre = 'Israel'`);

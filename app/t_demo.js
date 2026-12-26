@@ -20,8 +20,8 @@ const { chromium } = require('playwright'); const fs=require('fs');
   const CJ=async()=>(await p.locator('#cajon').innerText()).replace(/\s+/g,' ');
   ok('muestra cuánto debería haber en el cajón', /Se abrió con \$19\.00 \+ Efectivo que entró \$185\.00 − Pagos \$32\.00 − Entregas \$150\.00 Debería haber en el cajón \$22\.00/.test(await CJ()), await CJ());
   // empezar a anotar: PIN una sola vez
-  ok('sin PIN no hay filas para anotar', await p.locator('.borr').count()===0 && /Empezar a anotar/.test(await T()));
-  await p.click('[data-tipo=turno]'); await p.click('[data-act=quien]:has-text("Israel")'); for(const k of '99') await p.click(`[data-act=tecla][data-k="${k}"]`); await p.waitForTimeout(60);
+  ok('sin PIN no hay filas para escribir, pero cada lista invita a empezar', await p.locator('.borr').count()===0 && /Empezar a anotar/.test(await T()) && /Toca aquí para anotar una entrada/.test(await LE()) && /Toca aquí para anotar una salida/.test(await LS()));
+  await p.click('.btn[data-tipo=turno]'); await p.click('[data-act=quien]:has-text("Israel")'); for(const k of '99') await p.click(`[data-act=tecla][data-k="${k}"]`); await p.waitForTimeout(60);
   ok('el PIN de caja es de 2 números', await p.locator('#pinDots i').count()===2);
   ok('PIN malo rechazado', /PIN incorrecto/.test(await T()));
   for(const k of '12') await p.click(`[data-act=tecla][data-k="${k}"]`); await p.waitForSelector('#h-ent-0-ef');
@@ -78,6 +78,9 @@ const { chromium } = require('playwright'); const fs=require('fs');
   ok('sube lo que debería haber en el cajón y se ve de dónde', /\+ De administración \$10\.00/.test(await CJ()) && /Debería haber en el cajón \$22\.00/.test(await CJ()), await CJ());
   await p.screenshot({path:'s1.png',fullPage:true});
   await p.click('[data-act=turnoSalir]'); ok('cambiar de persona quita las filas vacías hasta el siguiente PIN', await p.locator('.borr').count()===0 && /Empezar a anotar/.test(await T()));
+  await p.click('#listaSalidas .empezar'); await pin('Israel'); await p.waitForSelector('#h-sal-0-det');
+  ok('tocar la fila de Salidas pide el PIN y deja el cursor en Salidas', await foco()==='h-sal-0-det' && await p.locator('.hoja .empezar').count()===0 && /Anotando ahora: Israel/.test(await T()));
+  await p.click('[data-act=turnoSalir]');
   // cierre
   await p.click('[data-tipo=cerrar]'); await pin('Manuel');
   await p.fill('#den-10000','1'); await p.fill('#den-2000','2'); await p.click('[data-act=den][data-v="100"][data-s="1"]'); await p.click('[data-act=den][data-v="25"][data-s="1"]');
@@ -120,7 +123,7 @@ const { chromium } = require('playwright'); const fs=require('fs');
   // móvil
   const m=await ctx.newPage(); await m.setViewportSize({width:390,height:800}); await m.goto('file://'+process.cwd()+'/index.html'); await m.waitForSelector('[data-tipo=cerrar]');
   ok('móvil sin scroll horizontal', await m.evaluate(()=>document.documentElement.scrollWidth)<=390);
-  await m.click('[data-tipo=turno]'); await m.click('[data-act=quien]:has-text("Manuel")'); for(const k of '12') await m.click(`[data-act=tecla][data-k="${k}"]`); await m.waitForSelector('#h-ent-0-ef');
+  await m.click('.btn[data-tipo=turno]'); await m.click('[data-act=quien]:has-text("Manuel")'); for(const k of '12') await m.click(`[data-act=tecla][data-k="${k}"]`); await m.waitForSelector('#h-ent-0-ef');
   const NM=n=>m.waitForFunction(n=>document.querySelectorAll('#listaEntradas .mov').length===n&&!document.querySelector('.borr.ocupada'),n), fm=()=>m.evaluate(()=>document.activeElement.id);
   for(let i=1;i<=14;i++){ await m.keyboard.type(String(i)); await m.keyboard.press('Enter'); } await NM(14);
   ok('14 montos seguidos, solo número y Enter: se guardan los 14 y en orden', (await m.locator('#listaEntradas .mov .m').allInnerTexts()).join()===Array.from({length:14},(_,i)=>'$'+(i+1)+'.00').join() && /Efectivo \$105\.00/.test((await m.locator('#listaEntradas').innerText()).replace(/\s+/g,' ')) && await fm()==='h-ent-0-ef');

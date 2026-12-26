@@ -352,18 +352,20 @@ function htmlMovs(editable){
       ${txt('sal',f,i,'det','Qué se pagó o a quién','Qué se pagó o a quién','','maxlength="200"')}${num('sal',f,i,'monto','Cuánto se pagó')}
       ${chk('sal',f,i,'recibo','Hay recibo')}<span></span></div>`;
   const mini=pares=>`<dl class="mini num">${pares.map(([k,v])=>`<div><dt>${k}</dt><dd>${money(v)}</dd></div>`).join('')}</dl>`;
-  const hoja=(g,cab,filas,borr,vacio)=>(filas.length||rapido)
-    ? `<div class="hoja ${g}"><div class="filas"><div class="hfila cab">${cab}</div>${filas.join('')}${rapido?borr.join(''):''}</div></div>`
+  // Con la caja abierta y nadie anotando, la hoja igual se ve, con una fila que invita a empezar (pide el PIN).
+  const invita=editable&&E.estado==='abierta'&&!TURNO;
+  const hoja=(g,cab,filas,borr,vacio,que)=>(filas.length||rapido||invita)
+    ? `<div class="hoja ${g}"><div class="filas"><div class="hfila cab">${cab}</div>${filas.join('')}${rapido?borr.join(''):''}${invita?`<button class="empezar" data-act="flow" data-tipo="turno" data-lista="${g}"><b>Toca aquí para anotar ${que}</b><span>Te pide tu PIN una sola vez</span></button>`:''}</div></div>`
     : `<p class="muted">${vacio}</p>`;
   const pieHoja=(g,l,ayuda)=>!rapido?'':`<div class="hoja-pie"><p class="err" id="q-err${l}">${esc(AVISO[g].err)}</p><p class="hecho" role="status" id="q-ok${l}">${esc(AVISO[g].ok)}</p><p class="muted small">${ayuda}</p></div>`;
   return `<div class="listas">
     <div class="panel" id="listaEntradas"><div class="fila"><h2>Entradas</h2><b class="num tot">${money(ef+tc+tr+ad)}</b></div>
       ${mini([['Efectivo',ef],['Tarjeta',tc],['Transferencia',tr],...(ad?[['De administración',ad]]:[])])}
-      ${hoja('ent',`<span>Detalle</span><span class="n">Efectivo</span><span class="n">Tarjeta</span><span class="n">Transf.</span><span class="c-x">${rapido&&todos?'Sin fact.':''}</span>`,ent.map(filaE),HOJA.ent.map(borrE),'Todavía no hay entradas.')}
+      ${hoja('ent',`<span>Detalle</span><span class="n">Efectivo</span><span class="n">Tarjeta</span><span class="n">Transf.</span><span class="c-x">${rapido&&todos?'Sin fact.':''}</span>`,ent.map(filaE),HOJA.ent.map(borrE),'Todavía no hay entradas.','una entrada')}
       ${pieHoja('ent','C','Escribe el monto en su columna y aprieta <b>Enter</b> (o pasa a otra fila): se guarda sola y baja a la siguiente.')}</div>
     <div class="panel" id="listaSalidas"><div class="fila"><h2>Salidas</h2><b class="num tot">${money(pg+en)}</b></div>
       ${mini([['Pagos',pg],['Entregas a administración',en]])}
-      ${hoja('sal',`<span>Detalle</span><span class="n">Monto</span><span class="c-r">Recibo</span><span class="c-x"></span>`,sal.map(filaS),HOJA.sal.map(borrS),'Todavía no hay salidas.')}
+      ${hoja('sal',`<span>Detalle</span><span class="n">Monto</span><span class="c-r">Recibo</span><span class="c-x"></span>`,sal.map(filaS),HOJA.sal.map(borrS),'Todavía no hay salidas.','una salida')}
       ${pieHoja('sal','P','Escribe qué se pagó y el monto, marca si hay recibo y aprieta <b>Enter</b> (o pasa a otra fila).')}</div>
   </div>`;
 }
