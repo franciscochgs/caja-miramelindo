@@ -1052,6 +1052,8 @@ refrescar();
 const escribiendo=()=>{const a=document.activeElement; return !!(a&&a.dataset&&a.dataset.g)};
 setInterval(()=>{ if(!flow&&vista==='caja'&&!document.hidden&&!escribiendo()) refrescar(); }, 60000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!flow&&vista==='caja'&&!escribiendo()) refrescar(); });
+// Solo en esta demostración: con #anotar en la dirección se entra directo a anotar.
+if(location.hash==='#anotar') setTimeout(()=>{ TURNO={p:persona(2),pin:'12'}; pintar(); alEntrar(); },400);
 </script>
 </body>
 </html>
