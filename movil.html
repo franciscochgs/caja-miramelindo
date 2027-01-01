@@ -1,7 +1,8 @@
-<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="robots" content="noindex"><title>DEMO en celular</title>
-<style>body{margin:0;background:#ddd;display:flex;gap:30px;justify-content:center;font:600 15px system-ui;padding:8px}figure{margin:0}figcaption{text-align:center;padding:4px}iframe{width:390px;height:930px;border:1px solid #999;border-radius:16px;background:#fff;display:block}</style>
-<figure><figcaption>Revisar y marcar</figcaption><iframe src="/index.html#admin"></iframe></figure><figure><figcaption>Ya corregido</figcaption><iframe src="/index.html#admin"></iframe></figure>
+<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="robots" content="noindex"><title>DEMO cierre en celular</title>
+<style>body{margin:0;background:#ddd;display:flex;gap:24px;justify-content:center;font:600 15px system-ui;padding:8px}figure{margin:0}figcaption{text-align:center;padding:4px}iframe{width:390px;height:930px;border:1px solid #999;border-radius:16px;background:#fff;display:block}</style>
+<figure><figcaption>1. Contar</figcaption><iframe src="/index.html"></iframe></figure><figure><figcaption>2. Lote y retiro</figcaption><iframe src="/index.html"></iframe></figure><figure><figcaption>3. Revisar y cerrar</figcaption><iframe src="/index.html"></iframe></figure>
 <script>setTimeout(async()=>{const f=[...document.querySelectorAll('iframe')].map(i=>i.contentWindow);
-f[0].document.querySelector('[data-act=revisar]').click();
-await f[1].eval(`(async()=>{const d=ADM.data.dias[1].fecha,r=await API.revision(5,'1234',d);await API.corregir(5,'1234',d,sugerir(r));await cargarAdmin();document.querySelectorAll('.dia')[1].querySelector('.cmp').scrollIntoView();})()`);
-setTimeout(()=>{f[0].document.querySelector('[data-sug="0"]').click();f[0].scrollTo(0,210);document.title+=' '+f.map(w=>w.document.documentElement.scrollWidth)},600)},2500)</script></html>
+for(const w of f) await w.eval(`(async()=>{flow={tipo:'cerrar',paso:'x',p:persona(2),pin:'12',d:{},err:''};await trasPin();const p=(s,v)=>{const i=$(s);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))};p('#den-10000',1);p('#den-2000',3);p('#den-1000',1);p('#den-100',2);p('#f-lote','48');p('#f-monto','150');})()`);
+f[2].document.querySelector('[data-act=okRevisar]').click();
+const ir=(w,s)=>{const y=w.document.querySelector(s).getBoundingClientRect().top+w.scrollY-12;w.scrollTo(0,y)};
+setTimeout(()=>{ir(f[0],'.panel.estrecho');ir(f[1],'.total');ir(f[2],'#revCierre');document.title+=' '+f.map(w=>w.document.documentElement.scrollWidth)},500)},2500)</script></html>

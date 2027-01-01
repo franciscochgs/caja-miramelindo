@@ -191,6 +191,12 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 .den b{font-family:var(--font-b);font-weight:700} .den .sub{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
 .den input{min-height:44px;text-align:center;padding:4px}
 .den .btn{min-height:44px;padding:0;font-size:1.2rem}
+.dens{display:flex;flex-direction:column;gap:8px}
+/* cierre: todo en una pantalla. En computadora, el conteo a la izquierda y lo demás a la derecha. */
+.cierre{display:grid;gap:22px 32px} .cierre fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:12px}
+.cierre .lado{display:flex;flex-direction:column;gap:22px;min-width:0} .cierre h3{font-size:1.1rem} .cierre fieldset:disabled{opacity:.6} .cierre fieldset:disabled *{cursor:default}
+.cierre .rev{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:16px;outline:0} .cierre .bots2{display:flex;flex-direction:column;gap:10px}
+@media (min-width:900px){.estrecho.ancho2{max-width:1000px} .cierre{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start} .cierre .dens{gap:6px} .cierre .den input,.cierre .den .btn{min-height:40px}}
 .total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:14px}
 .total b{font-family:var(--font-b);font-size:1.9rem;font-weight:700;letter-spacing:-.015em;color:var(--accent)}
 
@@ -605,7 +611,7 @@ function pintar(){
   $('#vista').innerHTML=h;
   document.querySelectorAll('.filas').forEach(x=>{const a=sc[pid(x)]; if(!a||a.fin||IRFIN===pid(x)) x.scrollTop=x.scrollHeight; else x.scrollTop=a.top;}); IRFIN=null;
   if(fo){ const el=celda(fo.g,fo.k,fo.c); if(el&&!el.disabled){ el.focus({preventScroll:true}); if(fo.s!=null) try{el.setSelectionRange(fo.s,fo.e);}catch(_){} } }
-  if(flow&&flow.paso==='conteo') recalc();
+  if(flow&&(flow.paso==='conteo'||flow.paso==='cierre')) recalc();
   const f=$('#vista [data-foco]'); if(f) f.focus();
 }
 
@@ -755,6 +761,7 @@ function elegir(id){
     else { f.p=null; f.err='Esa persona todavía no tiene PIN. Se lo crea administración.'; f.paso='quien'; }
   } else f.paso='pin';
 }
+function htmlDen(f){ return `<div class="dens">${DEN.map(([v,l])=>`<div class="den"><b>${l}</b><button class="btn" data-act="den" data-v="${v}" data-s="-1" aria-label="Uno menos de ${l}">−</button><input type="number" inputmode="numeric" min="0" step="1" id="den-${v}" data-den="${v}" value="${(f.d.den&&f.d.den[v])||''}" placeholder="0"><button class="btn" data-act="den" data-v="${v}" data-s="1" aria-label="Uno más de ${l}">+</button><span class="sub num" id="sub-${v}"></span></div>`).join('')}</div>`; }
 function htmlFlow(){
   const f=flow; let c='';
   const chips=(grupo,ops,sel,valor=o=>o,texto=o=>o)=>`<div class="chips" data-grupo="${grupo}">${ops.map(o=>`<button type="button" class="chip" data-act="chip" data-k="${esc(valor(o))}" aria-pressed="${String(sel)===String(valor(o))}">${esc(texto(o))}</button>`).join('')}</div>`;
@@ -786,26 +793,24 @@ function htmlFlow(){
       <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okEntrega">Guardar entrega</button>`;
   } else if(f.paso==='conteo'){
     c=`<p><b>Cuenta todo el efectivo que hay en el cajón.</b> Pon cuántos billetes y monedas hay de cada uno.</p>
-      <div style="display:flex;flex-direction:column;gap:8px">${DEN.map(([v,l])=>`<div class="den"><b>${l}</b><button class="btn" data-act="den" data-v="${v}" data-s="-1" aria-label="Uno menos de ${l}">−</button><input type="number" inputmode="numeric" min="0" step="1" id="den-${v}" data-den="${v}" value="${(f.d.den&&f.d.den[v])||''}" placeholder="0"><button class="btn" data-act="den" data-v="${v}" data-s="1" aria-label="Uno más de ${l}">+</button><span class="sub num" id="sub-${v}"></span></div>`).join('')}</div>
+      ${htmlDen(f)}
       <div class="total"><span>Total contado</span><b class="num" id="totConteo">$0.00</b></div>
-      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okConteo">${f.tipo==='abrir'?'Abrir caja con este conteo':'Seguir'}</button>`;
-  } else if(f.paso==='lote'){
-    c=`<p><b>Cierre de lote del Datafast.</b> Haz el cierre de lote en el datáfono y escribe el total que sale en el papel.</p>
-      <div class="campo"><label for="f-lote">Total del lote</label><input class="monto num" type="text" inputmode="decimal" autocomplete="off" id="f-lote" placeholder="0.00" data-foco></div>
-      <p class="muted small">Si no hubo ningún cobro con tarjeta, escribe 0.${f.d.tardio?' Si ya no tienes el papel de ese día, déjalo vacío.':''}</p>
-      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okLote">Seguir</button>`;
-  } else if(f.paso==='retiro'){
-    const rs=receptores(); if(f.d.recibe==null&&rs.length) f.d.recibe=rs[0].id;
-    c=`<p>Contaste <b class="num">${money(f.d.conteo)}</b>.</p>
-      <div class="campo"><label for="f-monto">¿Cuánto sacas ahora del cajón?</label><input class="monto num" type="text" inputmode="decimal" autocomplete="off" id="f-monto" placeholder="0.00" data-foco></div>
-      <p class="muted small">Lo que no saques queda en el cajón para mañana. Si no sacas nada, déjalo en 0.</p>
-      <div class="campo"><span class="lbl">¿Quién recibe lo que sale?</span>${chips('recibe',rs,f.d.recibe,o=>o.id,o=>o.nombre)}</div>
-      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okRetiro">Seguir</button>`;
-  } else if(f.paso==='confirma'){
-    const cj=cajon(), dif=cj?f.d.conteo-cj.debe:null;
-    c=`<p><b>Revisa antes de cerrar.</b></p><dl class="resumen num">${cj?`<dt>Debería haber</dt><dd>${money(cj.debe)}</dd>`:''}<dt>Efectivo contado</dt><dd>${money(f.d.conteo)}</dd><dt>Lote Datafast</dt><dd>${f.d.lote==null?'Sin dato':money(f.d.lote)}</dd><dt>Sale ahora del cajón</dt><dd>${money(f.d.retiro)}${f.d.retiro>0?' · '+esc(persona(f.d.recibe).nombre):''}</dd><dt>Queda para mañana</dt><dd>${money(f.d.conteo-f.d.retiro)}</dd></dl>
-      ${dif==null?'':(dif===0?'<p class="aviso ok">Cuadra con lo anotado.</p>':`<p class="aviso warn">${dif>0?'Sobran':'Faltan'} ${money(Math.abs(dif))} frente a lo anotado. Revisa si falta anotar algo o vuelve a contar. Si cierras así, la diferencia queda registrada.</p>`)}
-      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okCerrar">Cerrar caja</button><button class="btn" data-act="volverConteo">Volver a contar</button>`;
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okConteo">Abrir caja con este conteo</button>`;
+  } else if(f.paso==='cierre'){
+    // Una sola pantalla. Lo que debería haber sale solo al revisar, cuando ya contó: antes invitaría a acomodar el conteo.
+    const rs=receptores(), d=f.d, cj=cajon(), dif=d.rev&&cj?d.conteo-cj.debe:null, no=d.rev?'disabled':''; if(d.recibe==null&&rs.length) d.recibe=rs[0].id;
+    c=`<div class="cierre"><fieldset ${no}><h3>1. Cuenta el efectivo</h3><p class="muted small">Todo lo que hay en el cajón: cuántos billetes y monedas de cada uno.</p>${htmlDen(f)}
+      <div class="total"><span>Total contado</span><b class="num" id="totConteo">$0.00</b></div></fieldset>
+      <div class="lado"><fieldset ${no}><h3>2. Lote del Datafast</h3>
+        <div class="campo"><label for="f-lote">Total que sale en el papel del cierre de lote</label><input class="monto num" type="text" inputmode="decimal" autocomplete="off" id="f-lote" placeholder="0.00" value="${esc(d.loteTxt||'')}"></div>
+        <p class="muted small">Si no hubo ningún cobro con tarjeta, escribe 0.${d.tardio?' Si ya no tienes el papel de ese día, déjalo vacío.':''}</p></fieldset>
+      <fieldset ${no}><h3>3. Lo que sacas del cajón</h3>
+        <div class="campo"><label for="f-monto">¿Cuánto sacas ahora?</label><input class="monto num" type="text" inputmode="decimal" autocomplete="off" id="f-monto" placeholder="0.00" value="${esc(d.retTxt||'')}"></div>
+        <div class="campo"><span class="lbl">¿Quién lo recibe?</span>${chips('recibe',rs,d.recibe,o=>o.id,o=>o.nombre)}</div>
+        <p class="muted small">Si no sacas nada, déjalo vacío. Queda para mañana: <b class="num" id="quedaMan"></b></p></fieldset>
+      ${d.rev?`<div class="rev" id="revCierre" tabindex="-1" data-foco><h3>Revisa antes de cerrar</h3><dl class="resumen num">${cj?`<dt>Debería haber</dt><dd>${money(cj.debe)}</dd>`:''}<dt>Efectivo contado</dt><dd>${money(d.conteo)}</dd><dt>Lote Datafast</dt><dd>${d.lote==null?'Sin dato':money(d.lote)}</dd><dt>Sale ahora del cajón</dt><dd>${d.retiro>0?money(d.retiro)+' · '+esc(persona(d.recibe).nombre):'Nada'}</dd><dt>Queda para mañana</dt><dd>${money(d.conteo-d.retiro)}</dd></dl>
+        ${dif==null?'':(dif===0?'<p class="aviso ok">Cuadra con lo anotado.</p>':`<p class="aviso warn">${dif>0?'Sobran':'Faltan'} ${money(Math.abs(dif))} frente a lo anotado. Revisa si falta anotar algo o vuelve a contar. Si cierras así, la diferencia queda registrada.</p>`)}</div>`:''}
+      <div class="bots2"><p class="err">${esc(f.err)}</p>${d.rev?'<button class="btn pri" data-act="okCerrar">Cerrar caja</button><button class="btn" data-act="editarCierre">Corregir algo</button>':'<button class="btn pri" data-act="okRevisar">Revisar</button>'}</div></div></div>`;
   } else if(f.paso==='anular'){
     const m=E.movs.find(x=>x.id===f.d.id);
     c=`<p>Vas a anular: <b>${tituloMov(m)}</b> por <b class="num">${money(m.monto_c)}</b>. No se borra: queda tachado y con tu nombre.</p>
@@ -826,7 +831,7 @@ function htmlFlow(){
   } else if(f.paso==='listo'){
     c=`<p class="aviso ok">${esc(f.d.msg)}</p>${f.d.abrirHoy!=null?`<p class="err">${esc(f.err)}</p><button class="btn pri" data-act="abrirMismo">Abrir la caja de hoy con ${money(f.d.abrirHoy)}</button>`:''}<button class="btn ${f.d.abrirHoy!=null?'':'pri'}" data-act="fin" data-foco>Listo</button>`;
   }
-  return `<div class="panel estrecho"><div class="fila"><h2>${TIT[f.tipo]}</h2>${f.paso!=='listo'?'<button class="btn link" data-act="fin">Cancelar</button>':''}</div>${c}</div>`;
+  return `<div class="panel estrecho ${f.paso==='cierre'?'ancho2':''}"><div class="fila"><h2>${TIT[f.tipo]}</h2>${f.paso!=='listo'?'<button class="btn link" data-act="fin">Cancelar</button>':''}</div>${c}</div>`;
 }
 let ENTRA='ent';   // desde qué lista se tocó "anotar": ahí va el cursor al entrar
 function alEntrar(){ const g=ENTRA; ENTRA='ent'; const f=HOJA[g].find(x=>filaVacia(g,x))||HOJA[g][0]; if(f) enfocar(g,f.k,g==='ent'?'ef':'det'); }
@@ -839,12 +844,14 @@ async function trasPin(){
     if(!r.ok){ f.err=r.error; f.paso=f.tipo==='corregir'?'revision':'deshacer'; pintar(); return; }
     flow=null; await cargarAdmin(); const d=$('#dia-'+f.d.fecha); if(d&&d.scrollIntoView) d.scrollIntoView({block:'start'}); return; }
   if(f.tipo==='turno'){ TURNO={p:f.p,pin:f.pin}; ULTIMO=null; flow=null; pintar(); alEntrar(); return; }
-  if(f.tipo==='abrir'||f.tipo==='cerrar'){ f.paso='conteo'; f.d.tardio=E.estado==='atrasada'; }
+  if(f.tipo==='abrir'||f.tipo==='cerrar'){ f.paso=f.tipo==='abrir'?'conteo':'cierre'; f.d.tardio=E.estado==='atrasada'; }
   else f.paso=f.tipo;
   pintar();
+  if(f.paso==='cierre'&&window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches){ const i=$('#vista [data-den]'); if(i) i.focus(); }   // con teclado, directo a contar; en el celular no se abre el teclado solo
 }
 function leerConteo(){ const den={}; let t=0, malo=false; document.querySelectorAll('[data-den]').forEach(i=>{ const txt=i.value.trim(); if(txt==='') return; const n=Number(txt); if(!Number.isInteger(n)||n<0||n>5000){malo=true;return;} if(n){den[i.dataset.den]=n; t+=n*Number(i.dataset.den);} }); return {den,t,malo}; }
-function recalc(){ const {den,t}=leerConteo(); DEN.forEach(([v])=>{$('#sub-'+v).textContent=den[v]?money(den[v]*v):''}); $('#totConteo').textContent=money(t); }
+function recalc(){ const {den,t}=leerConteo(); DEN.forEach(([v])=>{$('#sub-'+v).textContent=den[v]?money(den[v]*v):''}); $('#totConteo').textContent=money(t);
+  const q=$('#quedaMan'); if(q){ const v=$('#f-monto').value.trim(), m=v===''?0:cents(v); q.textContent=m>=0&&m<=t?money(t-m):'—'; } }
 function listo(msg,extra){ if(!flow){ pintar(); return; }   // si cancelaron mientras se guardaba, igual se muestra el estado al día
   flow.paso='listo'; flow.err=''; flow.d={msg,...(extra||{})}; pintar(); }
 function avisa(msg){ if(flow) flow.err=msg; const e=$('#vista .err'); if(e) e.textContent=msg; }
@@ -962,23 +969,19 @@ document.addEventListener('click',async ev=>{
   else if(a==='okConteo'){
     const {den,t,malo}=leerConteo(); if(malo) return avisa('Hay una cantidad que no es válida. Usa solo números enteros.');
     f.d.den=den; f.d.conteo=t;
-    if(f.tipo==='abrir'){ const r=await enviar(b,()=>API.abrir(f.p.id,f.pin,den)); if(!r) return; TURNO={p:f.p,pin:f.pin}; ULTIMO=null; await refrescarSilencioso(); listo(`Caja abierta con ${money(r.apertura_c)}.`); }
-    else { f.err=''; f.paso='lote'; pintar(); }
+    const r=await enviar(b,()=>API.abrir(f.p.id,f.pin,den)); if(!r) return; TURNO={p:f.p,pin:f.pin}; ULTIMO=null; await refrescarSilencioso(); listo(`Caja abierta con ${money(r.apertura_c)}.`);
   }
-  else if(a==='okLote'){
-    const v=$('#f-lote').value.trim(); const l=v===''?null:cents(v);
-    if(l===null&&!f.d.tardio) return avisa('Escribe el total del lote. Si no hubo tarjeta, pon 0.');
-    if(l!==null&&!(l>=0)) return avisa('Ese número no es válido.');
-    f.d.lote=l; f.err=''; f.paso='retiro'; pintar();
+  else if(a==='okRevisar'){
+    const falta=(msg,sel)=>{ avisa(msg); const i=$(sel); if(i) i.focus(); }, {den,t,malo}=leerConteo(), d=f.d, lt=$('#f-lote').value.trim(), rt=$('#f-monto').value.trim(), l=lt===''?null:cents(lt), ret=rt===''?0:cents(rt);
+    if(malo) return falta('Hay una cantidad que no es válida. Usa solo números enteros.','#vista [data-den]:invalid');
+    if(l===null&&!d.tardio) return falta('Escribe el total del lote. Si no hubo tarjeta, pon 0.','#f-lote');
+    if(l!==null&&!(l>=0)) return falta('El total del lote no es válido: solo números, por ejemplo 12.50.','#f-lote');
+    if(!(ret>=0)) return falta('Lo que sacas no es válido: solo números, por ejemplo 12.50.','#f-monto');
+    if(ret>t) return falta(`No puedes sacar más de lo que contaste (${money(t)}).`,'#f-monto');
+    if(ret>0&&d.recibe==null) return avisa('Indica quién recibe lo que sale.');
+    Object.assign(d,{den,conteo:t,lote:l,retiro:ret,loteTxt:lt,retTxt:rt,rev:true}); f.err=''; pintar();
   }
-  else if(a==='okRetiro'){
-    const v=$('#f-monto').value.trim(); const r=v===''?0:cents(v);
-    if(!(r>=0)) return avisa('Ese número no es válido.');
-    if(r>f.d.conteo) return avisa(`No puedes sacar más de lo que contaste (${money(f.d.conteo)}).`);
-    if(r>0&&f.d.recibe==null) return avisa('Indica quién recibe lo que sale.');
-    f.d.retiro=r; f.err=''; f.paso='confirma'; pintar();
-  }
-  else if(a==='volverConteo'){ f.err=''; f.paso='conteo'; pintar(); }
+  else if(a==='editarCierre'){ f.d.rev=false; f.err=''; pintar(); }
   else if(a==='okCerrar'){
     const d=f.d; const r=await enviar(b,()=>API.cerrar(f.p.id,f.pin,d.den,d.lote,d.retiro,d.retiro>0?d.recibe:null)); if(!r) return;
     TURNO=null; ULTIMO=null;
@@ -1051,10 +1054,12 @@ document.addEventListener('keydown',ev=>{
     return;
   }
   if(d&&(d.sug||d.ed)){ if(ev.key==='Enter'){ ev.preventDefault(); if(d.ed) $('[data-act=edOk]').click(); } return; }   // en la revisión, Enter no aprueba nada
+  if(flow&&flow.paso==='cierre'&&ev.key==='Enter'&&ev.target.tagName==='INPUT'){   // Enter baja a la siguiente casilla; en la última, revisa. Nunca cierra.
+    ev.preventDefault(); const l=[...document.querySelectorAll('.cierre input')], n=l[l.indexOf(ev.target)+1]; if(n){ n.focus(); n.select(); } else if(!flow.d.rev) $('[data-act=okRevisar]').click(); return; }
   if(ev.key==='Enter'&&ev.target.tagName==='INPUT'){ const p=ev.target.closest('.persona')?$('[data-act=pinGuardar]'):$('#vista .btn.pri'); if(p){ev.preventDefault(); p.click();} }
 });
 document.addEventListener('input',ev=>{
-  const d=ev.target.dataset; if(d.den) return recalc();
+  const d=ev.target.dataset; if(d.den||(flow&&flow.paso==='cierre'&&ev.target.id==='f-monto')) return recalc();
   if(d.sug){ flow.d.items[Number(d.sug)].sel=ev.target.checked; pintar(); const el=$(`#vista [data-sug="${d.sug}"]`); if(el) el.focus(); return; }
   if(d.ed){ flow.d.ed[d.ed]=ev.target.value; return; }
   if(!d.g) return;
