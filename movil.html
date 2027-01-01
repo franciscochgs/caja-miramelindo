@@ -1,4 +1,7 @@
 <!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="robots" content="noindex"><title>DEMO en celular</title>
 <style>body{margin:0;background:#ddd;display:flex;gap:30px;justify-content:center;font:600 15px system-ui;padding:8px}figure{margin:0}figcaption{text-align:center;padding:4px}iframe{width:390px;height:930px;border:1px solid #999;border-radius:16px;background:#fff;display:block}</style>
-<figure><figcaption>Día con la caja abierta</figcaption><iframe src="/index.html#admin"></iframe></figure><figure><figcaption>Día ya cerrado</figcaption><iframe src="/index.html#admin"></iframe></figure>
-<script>setTimeout(()=>{const f=[...document.querySelectorAll('iframe')].map(i=>i.contentDocument.scrollingElement?i.contentWindow:0);f[0].document.querySelectorAll('.dia')[0].scrollIntoView();f[1].document.querySelectorAll('.dia .cmp')[1].scrollIntoView({block:'center'});document.title+=' '+f[0].document.documentElement.scrollWidth},3000)</script></html>
+<figure><figcaption>Revisar y marcar</figcaption><iframe src="/index.html#admin"></iframe></figure><figure><figcaption>Ya corregido</figcaption><iframe src="/index.html#admin"></iframe></figure>
+<script>setTimeout(async()=>{const f=[...document.querySelectorAll('iframe')].map(i=>i.contentWindow);
+f[0].document.querySelector('[data-act=revisar]').click();
+await f[1].eval(`(async()=>{const d=ADM.data.dias[1].fecha,r=await API.revision(5,'1234',d);await API.corregir(5,'1234',d,sugerir(r));await cargarAdmin();document.querySelectorAll('.dia')[1].querySelector('.cmp').scrollIntoView();})()`);
+setTimeout(()=>{f[0].document.querySelector('[data-sug="0"]').click();f[0].scrollTo(0,210);document.title+=' '+f.map(w=>w.document.documentElement.scrollWidth)},600)},2500)</script></html>
