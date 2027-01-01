@@ -1,8 +1,3 @@
 <!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="robots" content="noindex"><title>DEMO cierre en celular</title>
 <style>body{margin:0;background:#ddd;display:flex;gap:24px;justify-content:center;font:600 15px system-ui;padding:8px}figure{margin:0}figcaption{text-align:center;padding:4px}iframe{width:390px;height:930px;border:1px solid #999;border-radius:16px;background:#fff;display:block}</style>
-<figure><figcaption>1. Contar</figcaption><iframe src="/index.html"></iframe></figure><figure><figcaption>2. Lote y retiro</figcaption><iframe src="/index.html"></iframe></figure><figure><figcaption>3. Revisar y cerrar</figcaption><iframe src="/index.html"></iframe></figure>
-<script>setTimeout(async()=>{const f=[...document.querySelectorAll('iframe')].map(i=>i.contentWindow);
-for(const w of f) await w.eval(`(async()=>{flow={tipo:'cerrar',paso:'x',p:persona(2),pin:'12',d:{},err:''};await trasPin();const p=(s,v)=>{const i=$(s);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))};p('#den-1000',1);p('#den-500',1);p('#den-100',5);p('#den-25',8);p('#f-lote','48');p('#f-monto','12');})()`);
-f[2].document.querySelector('[data-act=okRevisar]').click();
-const ir=(w,s)=>{const y=w.document.querySelector(s).getBoundingClientRect().top+w.scrollY-12;w.scrollTo(0,y)};
-setTimeout(()=>{ir(f[0],'.panel.estrecho');ir(f[1],'.total');ir(f[2],'#revCierre');document.title+=' '+f.map(w=>w.document.documentElement.scrollWidth)},500)},2500)</script></html>
+<figure><figcaption>Entradas</figcaption><iframe src="/index.html#anotar"></iframe></figure><figure><figcaption>Cerrar caja</figcaption><iframe src="/index.html#cerrar"></iframe></figure><figure><figcaption>Administración</figcaption><iframe src="/index.html#admin"></iframe></figure>
