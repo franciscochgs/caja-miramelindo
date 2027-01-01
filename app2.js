@@ -405,6 +405,8 @@ function cuentas(d,modo){
   const tcSinExp=d.cerrada&&d.lote_c!=null&&c? d.lote_c-(c.tc-reg.tc)-a.tc_s : null;  // lote sin factura ni explicación
   return {k,efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,falta,porLote,trVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre,aportes:apo};
 }
+// Lo que falta en tarjeta puede estar facturado, pero con otra forma de pago: se dice cuando ese día Contífico tiene de más en otra.
+const otraForma=x=>{ const o=[[x.efVsCont,TOL_EF,'efectivo'],[x.trVsCont,TOL_TR,'transferencia']].filter(([n,t])=>n>t).map(([n,,f])=>`${money(n)} más en ${f}`); return o.length?` Ese día Contífico tiene ${o.join(' y ')} que la caja: revisa si se facturó con otra forma de pago.`:''; };
 function alertas(d,x,hoy){
   const f=diaCorto(d.fecha), at=[], ab=Math.abs;
   if(!d.cerrada&&d.fecha<hoy) at.push(`${f}: la caja no se cerró.`);
@@ -414,7 +416,7 @@ function alertas(d,x,hoy){
   if(x.difCaja!=null&&ab(x.difCaja)>TOL_EF) at.push(`${f}: ${x.difCaja>0?'sobran':'faltan'} ${money(ab(x.difCaja))} en efectivo frente a lo anotado.`);
   if(x.efVsCont!=null&&ab(x.efVsCont)>TOL_EF) at.push(x.efVsCont>0?`${f}: Contífico tiene ${money(x.efVsCont)} facturados en efectivo que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.efVsCont)} en efectivo "con factura" que Contífico no tiene.`);
   if(x.tcVsLote!=null&&ab(x.tcVsLote)>TOL_TC) at.push(x.tcVsLote>0?`${f}: el lote Datafast tiene ${money(x.tcVsLote)} más que los cobros con tarjeta anotados.`:`${f}: se anotaron ${money(-x.tcVsLote)} con tarjeta que no están en el lote Datafast.`);
-  if(x.falta!=null&&ab(x.falta)>TOL_TC) at.push(x.falta>0?`${f}: faltan ${money(x.falta)} por facturar en tarjeta.${d.prop?` El ${diaCorto(d.prop.en)} hay una factura por ese monto: confírmala abajo.`:''}`:`${f}: Contífico tiene ${money(-x.falta)} más en tarjeta que ${x.porLote?'el lote':'lo anotado en la caja'}.`);
+  if(x.falta!=null&&ab(x.falta)>TOL_TC) at.push(x.falta>0?`${f}: faltan ${money(x.falta)} por facturar en tarjeta.${d.prop?` El ${diaCorto(d.prop.en)} hay una factura por ese monto: confírmala abajo.`:otraForma(x)}`:`${f}: Contífico tiene ${money(-x.falta)} más en tarjeta que ${x.porLote?'el lote':'lo anotado en la caja'}.`);
   if(x.trVsCont!=null&&ab(x.trVsCont)>TOL_TR) at.push(x.trVsCont>0?`${f}: Contífico tiene ${money(x.trVsCont)} facturados por transferencia que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.trVsCont)} por transferencia "con factura" que Contífico no tiene.`);
   if(d.ctfFalta==='atrasada') at.push(`${f}: no se cargaron los datos de Contífico.`);
   if(!x.todos&&x.tcSinExp!=null&&x.tcSinExp>TOL_TC) at.push(`${f}: el lote Datafast tiene ${money(x.tcSinExp)} sin factura ni explicación.`);
@@ -536,7 +538,7 @@ function htmlPorFacturar(filas,D){
   const l=filas.filter(({x})=>x.falta!=null); if(!l.length) return '';
   const n=l.reduce((a,{x})=>a+x.falta,0), p=D.sin_factura.filter(m=>m.forma==='Tarjeta').reduce((a,m)=>a+m.monto_c,0), ult=diaCorto(l[0].d.fecha), pri=diaCorto(l[l.length-1].d.fecha);
   return `<div class="panel" id="porFacturar"><div class="fila"><h2>${n<-TOL_TC?'Facturado de más en tarjeta':'Falta facturar en tarjeta'}</h2><b class="num tot ${Math.abs(n)>TOL_TC?'bad':'ok'}">${money(n<-TOL_TC?-n:n)}</b></div>
-    <p class="muted small">${l.length===1?`Solo el ${esc(ult)}`:`Suma del ${esc(pri)} al ${esc(ult)}`}: lo cobrado con tarjeta menos lo facturado con tarjeta en Contífico.${l.length>1?' Lo facturado de más un día compensa lo que faltó otro.':''}${p?` Aparte, ${money(p)} con tarjeta están en Pendientes de facturar.`:''}</p></div>`;
+    <p class="muted small">${l.length===1?`Solo el ${esc(ult)}`:`Suma del ${esc(pri)} al ${esc(ult)}`}: lo cobrado con tarjeta menos lo facturado con tarjeta en Contífico. Es un monto por revisar: una parte puede estar facturada con otra forma de pago.${l.length>1?' Lo facturado de más un día compensa lo que faltó otro.':''}${p?` Aparte, ${money(p)} con tarjeta están en Pendientes de facturar.`:''}</p></div>`;
 }
 function htmlAdmin(){
   if(!ADM) return `<div class="panel"><h2>Administración</h2><p>Aquí se ven las diferencias de cada día, los cobros sin factura y los PIN. Entra con tu PIN de administración.</p><button class="btn pri" data-act="admEntrar">Entrar</button></div>`;
