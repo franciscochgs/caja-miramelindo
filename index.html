@@ -1187,6 +1187,12 @@ function sugerir(r){
     if(probar({tipo:'agrega',mov:null,forma:x.forma,monto_c:x.monto_c,factura:x.factura,motivo:'Está en Contífico y no se anotó en la caja.'})) usado.add(x.i); }
   return items;
 }
+// Si al agregar un cobro sobra plata en otra forma de pago, puede ser ese mismo cobro anotado donde no era: agregarlo lo contaría dos veces.
+function sobrantes(r,items){
+  const ag=items.filter(i=>i.tipo==='agrega'), d={...r.dif}; if(!ag.length) return [];
+  items.filter(i=>i.sel&&i.tipo!=='agrega').forEach(i=>{const e=efecto(i); for(const k in d) d[k]+=e[k];});
+  return Object.keys(d).filter(k=>d[k]>TOL_TC&&ag.some(i=>i.forma!==k)).map(k=>`${money(d[k])} en ${k.toLowerCase()}`);
+}
 async function abrirRevision(fecha){
   const r=await API.revision(ADM.p.id,ADM.pin,fecha); if(!ADM) return;
   if(!r.ok){ errGlobal=r.error; pintar(); errGlobal=''; return; }
@@ -1205,7 +1211,7 @@ function htmlRevision(f){
   const {r,items,ed,fecha}=f.d, sel=items.filter(i=>i.sel), con={...r.dif}; sel.forEach(i=>{const e=efecto(i); for(const k in con) con[k]+=e[k];});
   const enLista=m=>items.some(i=>i.mov===m), facs=x=>items.some(i=>i.factura===x.factura&&i.forma===x.forma);
   const dia=ADM&&ADM.data&&ADM.data.dias.find(d=>d.fecha===fecha), x=dia?cuentas(dia,ADM.data.modo):null, dEf=con.Efectivo-r.dif.Efectivo - sel.filter(i=>i.tipo==='factura'&&i.forma==='Efectivo').reduce((a,i)=>a+i.monto_c,0);
-  const cls=n=>Math.abs(n)>TOL_TC?'bad':'ok', cajaL=r.caja.filter(c=>!enLista(c.mov)||c.mov==null), ctL=r.contifico.map((c,i)=>({...c,i})).filter(c=>c.forma!=='Tarjeta'&&!facs(c)), tj=r.contifico.filter(c=>c.forma==='Tarjeta'&&!facs(c));
+  const sobra=sobrantes(r,items), cls=n=>Math.abs(n)>TOL_TC?'bad':'ok', cajaL=r.caja.filter(c=>!enLista(c.mov)||c.mov==null), ctL=r.contifico.map((c,i)=>({...c,i})).filter(c=>c.forma!=='Tarjeta'&&!facs(c)), tj=r.contifico.filter(c=>c.forma==='Tarjeta'&&!facs(c));
   const edita=c=>`<form class="ed">${ed.modo==='quita'?'':`<div class="campo"><label for="ed-forma">Forma de pago</label><select id="ed-forma" data-ed="forma">${FORMAS.map(o=>`<option${o===ed.forma?' selected':''}>${o}</option>`).join('')}</select></div>
       <div class="campo"><label for="ed-monto">Monto correcto</label><input type="text" inputmode="decimal" id="ed-monto" data-ed="monto" autocomplete="off" value="${esc(ed.monto)}"></div>`}
       <div class="campo ancho"><label for="ed-motivo">¿Por qué?</label><input type="text" id="ed-motivo" data-ed="motivo" autocomplete="off" maxlength="200" value="${esc(ed.motivo)}"></div>
@@ -1214,6 +1220,7 @@ function htmlRevision(f){
     <div class="cmp" style="border-top:0;padding-top:0"><table><caption>Diferencia con Contífico</caption><thead><tr><th scope="col">Pago</th><th scope="col">Ahora</th><th scope="col">Con lo marcado</th></tr></thead>
       <tbody>${FORMAS.map(k=>`<tr><th scope="row">${k}</th><td class="${cls(r.dif[k])}">${money(r.dif[k])}</td><td class="${cls(con[k])}"><b>${money(con[k])}</b></td></tr>`).join('')}</tbody></table></div>
     <div><h3>Correcciones propuestas</h3>${items.length?items.map((i,n)=>`<label class="chk sug"><input type="checkbox" data-sug="${n}" ${i.sel?'checked':''}><span>${esc(textoAjuste(i))}</span><small>${esc(i.motivo)}${i.tipo==='factura'?' No se puede deshacer.':''}</small></label>`).join(''):'<p class="muted">No hay ninguna segura. Revisa abajo lo que no coincide.</p>'}</div>
+    ${sobra.length?`<p class="aviso warn" id="ojo-doble">Antes de agregar: este día sobran ${sobra.join(' y ')}. Confirma que ese cobro no se anotó ahí, porque se contaría dos veces.</p>`:''}
     ${dEf&&x&&x.difCaja!=null?`<p class="aviso warn">Cambia el efectivo del día: la diferencia del cajón pasa de ${money(x.difCaja)} a ${money(x.difCaja-dEf)}. El conteo del cierre sigue igual.</p>`:''}
     <p class="err">${esc(f.err)}</p>
     <button class="btn pri" data-act="okCorregir" ${sel.length?'':'disabled'}>${sel.length?`Aprobar ${sel.length} ${sel.length===1?'corrección':'correcciones'}`:'Marca al menos una'}</button>
