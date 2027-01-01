@@ -232,7 +232,7 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 .hoja{--cols:minmax(0,1fr) 86px 86px 86px 62px}
 .hoja.sal{--cols:minmax(0,1fr) 92px 58px 62px}
 /* Entradas: con factura solo se escriben los montos. El detalle y el motivo salen debajo, a todo el ancho, al marcar "Sin fact.". */
-.hoja.ent{--cols:minmax(92px,.8fr) repeat(3,minmax(74px,1fr)) 62px}
+.hoja.ent{--cols:minmax(104px,.8fr) repeat(3,minmax(70px,1fr)) 62px}
 .hoja .c-mas{grid-column:1 / -1;min-width:0;overflow-wrap:anywhere;font-size:.9rem;line-height:1.35;padding:0 0 8px}
 .hoja .sf{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:6px;margin:4px 0 8px}
 .hoja .hfila{display:grid;grid-template-columns:var(--cols);column-gap:6px;align-items:center;padding:0;min-height:38px;border-top:1px solid var(--line)}
@@ -275,6 +275,17 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px 20px}
 .kv div{min-width:0} .kv span{display:block;color:var(--muted);font-size:.8125rem} .kv b{font-family:var(--font-b);font-size:1.15rem;font-weight:600}
 .kv b.bad{color:var(--bad)} .kv b.ok{color:var(--accent)}
+.cmp{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:12px}
+.cmp>h4{margin:0;font-size:.95rem;font-weight:600}
+.cmp .dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px 32px;align-items:start}
+.cmp table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cmp caption{text-align:left;color:var(--muted);font-size:.8125rem;padding-bottom:4px}
+.cmp th,.cmp td{padding:7px 0 7px 10px;border-top:1px solid var(--line);text-align:right;font-weight:400;vertical-align:top}
+.cmp th:first-child{text-align:left;padding-left:0}
+.cmp thead th{border-top:0;color:var(--muted);font-size:.78rem;font-weight:600;vertical-align:bottom}
+.cmp tfoot th,.cmp tfoot td{font-weight:600;border-top-color:var(--line-2)}
+.cmp td b{font-weight:600} .cmp td small{display:block;font-size:.78rem;color:var(--muted)}
+.cmp .bad,.cmp .bad small{color:var(--bad)} .cmp .ok{color:var(--accent)}
 ul.at{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
 ul.at li{position:relative;padding:10px 0 10px 20px;border-top:1px solid var(--line)}
 ul.at li:first-child{border-top:0}
@@ -308,7 +319,7 @@ ul.at li::before{content:"";position:absolute;left:2px;top:1.1em;width:8px;heigh
    Sin configuración de servidor, funciona en modo demostración.
    ============================================================ */
 const CFG = window.CAJA_CONFIG || null;
-const TZ='America/Guayaquil', TOL_EF=200, TOL_TC=100;
+const TZ='America/Guayaquil', TOL_EF=200, TOL_TC=100, TOL_TR=100;
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>(c<0?'−':'')+'$'+(Math.abs(c)/100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
@@ -351,13 +362,14 @@ function remoto(){
     facturado:(p,pin,id,nota)=>rpc('caja_facturado',{p_persona:p,p_pin:pin,p_mov:id,p_nota:nota||''}),
     cerrar:(p,pin,den,lote,retiro,recibe)=>rpc('caja_cerrar',{p_persona:p,p_pin:pin,p_den:den,p_lote_c:lote,p_retiro_c:retiro,p_recibe:recibe??null}),
     admin:(p,pin,desde,hasta)=>rpc('caja_admin',{p_persona:p,p_pin:pin,p_desde:desde,p_hasta:hasta}),
+    contifico:(p,pin,desde,hasta)=>rpc('caja_contifico',{p_persona:p,p_pin:pin,p_desde:desde,p_hasta:hasta}),
     guardarLlave:v=>{try{localStorage.setItem('caja-llave',v);return true}catch(e){return false}}
   };
 }
 
 /* ---------- modo demostración: las mismas reglas, con datos de ejemplo en este navegador ---------- */
 function demo(){
-  const KEY='caja-demo-v2', pinDe=x=>x.rol==='admin'?'1234':'12';
+  const KEY='caja-demo-v3', pinDe=x=>x.rol==='admin'?'1234':'12';
   const PERS=[{id:1,nombre:'Manuel',rol:'cajero',recibe:true},{id:2,nombre:'Israel',rol:'cajero',recibe:false},{id:3,nombre:'Anselmo',rol:'cajero',recibe:false},{id:4,nombre:'Juan',rol:'cajero',recibe:true},{id:5,nombre:'Francisco',rol:'admin',recibe:true},{id:6,nombre:'Mariana',rol:'cajero',recibe:false},{id:7,nombre:'María',rol:'cajero',recibe:false},{id:8,nombre:'Carla',rol:'cajero',recibe:false},{id:9,nombre:'Karina',rol:'cajero',recibe:false},{id:10,nombre:'Patricia',rol:'cajero',recibe:true}];
   const nom=id=>(PERS.find(p=>p.id===id)||{}).nombre;
   let S;
@@ -379,7 +391,11 @@ function demo(){
       {id:8,jid:1,tipo:'pago',concepto:'Gas',detalle:'',monto_c:1200,por:'Manuel',hora:aLas(a,9,30),recibo:true},
       {id:9,jid:1,tipo:'pago',concepto:'Colas y bebidas',detalle:'',monto_c:1900,por:'Israel',hora:aLas(a,11,15),recibo:true},
       {id:10,jid:1,tipo:'entrega',recibe:'Manuel',monto_c:19000,por:'Manuel',hora:aLas(a,18,41),al_cierre:true,detalle:''});
-    S.contifico[a]={ef:16350,tc:19256,tr:0};
+    // Contífico se carga a las 4:30 de la madrugada siguiente. El de ayer trae una transferencia que nadie anotó.
+    S.contifico[a]={contifico:{ef:16350,tc:19256,tr:5500},cargado_at:aLas(h,4,30),
+      areas:{Hospedaje:{caja_c:12256,otras_c:0},Restaurante:{caja_c:21850,otras_c:12000},Spa:{caja_c:4500,otras_c:0},Tienda:{caja_c:2500,otras_c:0}}};
+    S.contifico[h]={contifico:{ef:18500,tc:4800,tr:7700},cargado_at:aLas(masDias(h,1),4,30),
+      areas:{Hospedaje:{caja_c:12000,otras_c:0},Restaurante:{caja_c:14200,otras_c:0},Spa:{caja_c:4800,otras_c:0}}};
     S.jornadas.push({id:2,fecha:h,quedo_antes_c:1900,abierta_por:'Israel',abierta_at:aLas(h,7,12),apertura_c:1900,cerrada_at:null});
     S.movs.push(
       c(11,2,h,8,45,'Efectivo',true,6500,'Israel'), c(12,2,h,10,30,'Tarjeta',true,4800,'Israel'), c(13,2,h,13,10,'Efectivo',true,12000,'Anselmo'),
@@ -468,13 +484,18 @@ function demo(){
             n_s:v.filter(m=>m.tipo==='cobro'&&!m.facturado).length,n_cobros:v.filter(m=>m.tipo==='cobro').length,
             pagos:s(v,m=>m.tipo==='pago'),pagos_sin_recibo:v.filter(m=>m.tipo==='pago'&&!m.recibo).length,aportes:s(v,m=>m.tipo==='aporte'),
             ent_dia:s(v,m=>m.tipo==='entrega'&&!m.al_cierre),ent_cierre:s(v,m=>m.tipo==='entrega'&&m.al_cierre)},
-          anulados:S.movs.filter(m=>m.jid===j.id&&m.anulado).length,contifico:S.contifico[j.fecha]||null,
+          anulados:S.movs.filter(m=>m.jid===j.id&&m.anulado).length,contifico:(S.contifico[j.fecha]||{}).contifico||null,
           pend:{n:v.filter(sinFacturar).length,c:s(v,sinFacturar)},
           reg:Object.fromEntries([['ef','Efectivo'],['tc','Tarjeta'],['tr','Transferencia']].map(([k,f])=>[k,s(S.movs,m=>!m.anulado&&m.fact_desp&&m.fact_desp.fecha===j.fecha&&m.forma===f)]))};}).sort((a,b)=>a.fecha<b.fecha?1:-1);
       const ids=new Set(js.map(j=>j.id));
       const sin=pendientes().reverse();
       const ent={}; S.movs.filter(m=>ids.has(m.jid)&&(m.tipo==='entrega'||m.tipo==='aporte')&&!m.anulado).forEach(m=>{ const e=ent[m.recibe]||(ent[m.recibe]={monto_c:0,puso_c:0}); e[m.tipo==='entrega'?'monto_c':'puso_c']+=m.monto_c; });
       return {ok:true,hoy:hoy(),modo:'todos',dias,sin_factura:sin,entregas:Object.keys(ent).sort().map(k=>({recibe:k,...ent[k]}))};
+    },
+    async contifico(p,pin,desde,hasta){
+      const e=auth(p,pin,true); if(e) return e; const t=ahora().toISOString();
+      return {ok:true,dias:Object.keys(S.contifico).filter(f=>f>=desde&&f<=hasta).sort().reverse().map(f=>{ const c=S.contifico[f];
+        return {fecha:f,cargado_at:c.cargado_at<t?c.cargado_at:t,contifico:c.contifico,areas:c.areas,sin_clasificar:[],mixto_c:0,por_cobrar_c:0,sin_autorizar_c:0}; })};
     },
     demoReset(){ semilla(); guardar(); },
     demoDia(){ S.offset=(S.offset||0)+1; guardar(); }
@@ -998,8 +1019,22 @@ async function cargarAdmin(){
   if(!ADM) return;
   const r=await API.admin(ADM.p.id,ADM.pin,masDias(E.hoy,-13),E.hoy);
   if(!ADM) return;
-  if(r.ok){ ADM.data=r; ADM.err=''; } else { ADM.err=r.error; }
-  pintar();
+  if(!r.ok){ ADM.err=r.error; pintar(); return; }
+  const c=await API.contifico(ADM.p.id,ADM.pin,masDias(E.hoy,-13),E.hoy);
+  if(!ADM) return;
+  unirContifico(r.dias,c); ADM.data=r; ADM.err=''; pintar();
+}
+// Primero cuenta y anota a mano quien cierra; la comparación viene después. Por eso lo de Contífico de un día no se usa
+// para nada (ni cifras, ni diferencias, ni avisos) mientras su caja siga abierta, ni antes de que el día esté completo:
+// el día termina a las 4 a. m. y se carga a las 4:30. Aquí es el único lugar donde entra a la pantalla.
+const finDia=f=>new Date(masDias(f,1)+'T09:00:00Z').getTime();   // 4 a. m. de Ecuador
+function unirContifico(dias,c){
+  const por=c&&c.ok?Object.fromEntries(c.dias.map(x=>[x.fecha,x])):{};
+  for(const d of dias){
+    const x=por[d.fecha], lista=d.cerrada&&x&&new Date(x.cargado_at).getTime()>=finDia(d.fecha);
+    d.ctf=lista?x:null; d.contifico=lista?x.contifico:null;
+    d.ctfFalta=lista?'':!d.cerrada?'abierta':!(c&&c.ok)?'error':Date.now()>finDia(d.fecha)+2*3600e3?'atrasada':'espera';
+  }
 }
 // Las diferencias de cada día. Todo en centavos; null significa "todavía no se puede saber".
 function cuentas(d,modo){
@@ -1011,8 +1046,9 @@ function cuentas(d,modo){
   const efVsCont=todos&&c? c.ef-a.ef_f-reg.ef : null;                       // facturado en Contífico que no se anotó (+) o anotado de más (−)
   const tcVsLote=todos&&d.cerrada&&d.lote_c!=null? d.lote_c-tcAnot : null;   // lote contra lo anotado
   const tcVsCont=todos&&c? c.tc-a.tc_f-reg.tc : null;                       // lo mismo que efVsCont, con tarjeta
+  const trVsCont=todos&&c? c.tr-a.tr_f-reg.tr : null;                       // y con transferencia
   const tcSinExp=d.cerrada&&d.lote_c!=null&&c? d.lote_c-(c.tc-reg.tc)-a.tc_s : null;  // lote sin factura ni explicación
-  return {efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,tcVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre,aportes:apo};
+  return {efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,tcVsCont,trVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre,aportes:apo};
 }
 function alertas(d,x,hoy){
   const f=diaCorto(d.fecha), at=[], ab=Math.abs;
@@ -1024,11 +1060,35 @@ function alertas(d,x,hoy){
   if(x.efVsCont!=null&&ab(x.efVsCont)>TOL_EF) at.push(x.efVsCont>0?`${f}: Contífico tiene ${money(x.efVsCont)} facturados en efectivo que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.efVsCont)} en efectivo "con factura" que Contífico no tiene.`);
   if(x.tcVsLote!=null&&ab(x.tcVsLote)>TOL_TC) at.push(x.tcVsLote>0?`${f}: el lote Datafast tiene ${money(x.tcVsLote)} más que los cobros con tarjeta anotados.`:`${f}: se anotaron ${money(-x.tcVsLote)} con tarjeta que no están en el lote Datafast.`);
   if(x.tcVsCont!=null&&ab(x.tcVsCont)>TOL_TC) at.push(x.tcVsCont>0?`${f}: Contífico tiene ${money(x.tcVsCont)} facturados con tarjeta que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.tcVsCont)} con tarjeta "con factura" que Contífico no tiene.`);
+  if(x.trVsCont!=null&&ab(x.trVsCont)>TOL_TR) at.push(x.trVsCont>0?`${f}: Contífico tiene ${money(x.trVsCont)} facturados por transferencia que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.trVsCont)} por transferencia "con factura" que Contífico no tiene.`);
+  if(d.ctfFalta==='atrasada') at.push(`${f}: no se cargaron los datos de Contífico.`);
   if(!x.todos&&x.tcSinExp!=null&&x.tcSinExp>TOL_TC) at.push(`${f}: el lote Datafast tiene ${money(x.tcSinExp)} sin factura ni explicación.`);
   if(x.pend.n) at.push(`${f}: ${x.pend.n} cobro(s) sin factura por ${money(x.pend.c)}. Hay que facturarlos.`);
   if(d.ag.pagos_sin_recibo) at.push(`${f}: ${d.ag.pagos_sin_recibo} pago(s) sin recibo.`);
   if(d.anulados) at.push(`${f}: ${d.anulados} movimiento(s) anulado(s).`);
   return at;
+}
+// Ventas por área y caja contra Contífico, solo de días cerrados (ver unirContifico).
+function htmlContifico(d,x){
+  const caja='<div class="cmp"><h4>Comparación con Contífico</h4>';
+  if(!d.ctf) return caja+`<p class="muted small">${{abierta:'Aparece cuando la caja de este día esté cerrada.',error:'No se pudo leer. Toca Actualizar.',
+    atrasada:'No se cargaron los datos de este día.',espera:'Los datos llegan a las 4:30 de la madrugada, cuando termina el día.'}[d.ctfFalta]}</p></div>`;
+  const c=d.ctf, reg=d.reg||{ef:0,tc:0,tr:0}, A=c.areas||{}, suma=k=>Object.values(A).reduce((a,r)=>a+r[k],0), otras=Object.values(A).some(r=>r.otras_c);
+  const areas=['Hospedaje','Restaurante','Spa','Tienda',...(A['Sin clasificar']?['Sin clasificar']:[])];
+  const dif=(n,tol)=>{ const mal=Math.abs(n)>tol; return `<td class="${mal?'bad':'ok'}"><b>${money(n)}</b><small>${!mal?'cuadra':n<0?'falta anotar':'anotado de más'}</small></td>`; };
+  const f=[['Efectivo',d.ag.ef_f+reg.ef,c.contifico.ef,TOL_EF],['Tarjeta',d.ag.tc_f+reg.tc,c.contifico.tc,TOL_TC],['Transferencia',d.ag.tr_f+reg.tr,c.contifico.tr,TOL_TR]];
+  const tot=i=>f.reduce((a,r)=>a+r[i],0);
+  const notas=[c.mixto_c?`${money(c.mixto_c)} se cobraron de otra forma en Contífico y no entran en la tabla.`:'',c.por_cobrar_c?`${money(c.por_cobrar_c)} facturados siguen por cobrar.`:'',
+    c.sin_autorizar_c?`${money(c.sin_autorizar_c)} están en documentos que el SRI todavía no autoriza: salen en "Otras facturas" y no en la comparación.`:'',
+    (c.sin_clasificar||[]).length?`Sin área asignada: ${c.sin_clasificar.join('; ')}.`:''].filter(Boolean);
+  return caja+`<div class="dos">
+    ${x.todos?`<table class="t-caja"><caption>Lo anotado con factura contra lo facturado</caption><thead><tr><th scope="col">Forma de pago</th><th scope="col">Caja</th><th scope="col">Contífico</th><th scope="col">Diferencia</th></tr></thead>
+      <tbody>${f.map(([n,a,b,t])=>`<tr><th scope="row">${n}</th><td>${money(a)}</td><td>${money(b)}</td>${dif(a-b,t)}</tr>`).join('')}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td>${money(tot(1))}</td><td>${money(tot(2))}</td><td>${money(tot(1)-tot(2))}</td></tr></tfoot></table>`:''}
+    <table class="t-areas"><caption>Ventas por área, según las facturas</caption><thead><tr><th scope="col">Área</th><th scope="col">${otras?'Facturas de la caja':'Ventas'}</th>${otras?'<th scope="col">Otras facturas (agencias)</th>':''}</tr></thead>
+      <tbody>${areas.map(n=>{const r=A[n]||{caja_c:0,otras_c:0}; return `<tr><th scope="row">${n}</th><td>${money(r.caja_c)}</td>${otras?`<td>${money(r.otras_c)}</td>`:''}</tr>`;}).join('')}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td>${money(suma('caja_c'))}</td>${otras?`<td>${money(suma('otras_c'))}</td>`:''}</tr></tfoot></table></div>
+    <p class="muted small">${notas.map(t=>esc(t)+'<br>').join('')}Datos de Contífico del ${esc(diaCorto(fmtDia.format(new Date(c.cargado_at))))} a las ${hora(c.cargado_at)}.</p></div>`;
 }
 function htmlAdmin(){
   if(!ADM) return `<div class="panel"><h2>Administración</h2><p>Aquí se ven las diferencias de cada día, los cobros sin factura y los PIN. Entra con tu PIN de administración.</p><button class="btn pri" data-act="admEntrar">Entrar</button></div>`;
@@ -1054,14 +1114,11 @@ function htmlAdmin(){
         <div><span>Entregas a administración</span>${v(x.entregas)}</div>
         <div><span>Contado al cierre</span>${v(d.cierre_c)}</div>
         <div><span>Diferencia de efectivo</span>${v(x.difCaja,sem(x.difCaja,TOL_EF))}</div>
-        <div><span>Efectivo facturado (Contífico)</span>${v(d.contifico?d.contifico.ef:null)}</div>
-        <div><span>Facturado y no anotado</span>${v(x.efVsCont,sem(x.efVsCont,TOL_EF))}</div>
         <div><span>Pendiente de facturar</span>${v(x.pend.c,x.pend.c>0?'bad':'ok')}</div>
         <div><span>Lote Datafast</span>${v(d.lote_c)}</div>
         <div><span>Tarjeta anotada</span>${v(x.tcAnot)}</div>
-        <div><span>Tarjeta facturada (Contífico)</span>${v(d.contifico?d.contifico.tc:null)}</div>
         <div><span>Tarjeta sin explicar</span>${v(x.tcSinExp,sem(x.tcSinExp,TOL_TC))}</div>
-      </div></div>`).join('');
+      </div>${htmlContifico(d,x)}</div>`).join('');
   h+=`<div class="panel"><h2>PIN de cada persona</h2><p class="muted small">El PIN de caja es de 2 números y sirve para saber quién anotó. El de administración es de 4. Tú los creas o los cambias aquí; nadie más puede.</p>
     ${pinEdit&&pinEdit.ok?`<p class="aviso ok">${esc(pinEdit.ok)}</p>`:''}
     <div>${E.personas.map(p=>`<div class="persona"><span><b>${esc(p.nombre)}</b> <span class="muted small">· ${p.rol==='admin'?'administración':'caja'} · ${p.tiene_pin?'con PIN':'sin PIN'}</span></span>
