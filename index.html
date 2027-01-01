@@ -287,6 +287,16 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 .cmp td{white-space:nowrap} .cmp td b{font-weight:600} .cmp td small{display:block;font-size:.78rem;color:var(--muted)}
 .cmp .bad,.cmp .bad small{color:var(--bad)} .cmp .ok{color:var(--accent)}
 @media (max-width:480px){.cmp th,.cmp td{font-size:.875rem;padding-left:7px} .cmp td small,.cmp thead th{font-size:.74rem}}
+.ajs{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
+.ajs li{padding:9px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:start;font-size:.95rem}
+.ajs li:first-child{border-top:0} .ajs small{grid-column:1 / -1;color:var(--muted);font-size:.8125rem}
+.ajs .nulo{text-decoration:line-through;color:var(--muted)}
+.ajs .bots{display:flex;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+.sug{display:grid;grid-template-columns:22px minmax(0,1fr);gap:2px 12px;align-items:start;padding:12px 0;border-top:1px solid var(--line);cursor:pointer;font-weight:400;min-height:0}
+.sug:first-child{border-top:0} .sug small{grid-column:2;color:var(--muted);font-size:.8125rem}
+.sug input{grid-row:1 / span 2}
+.corr h3{font-size:1.05rem;font-family:var(--font-b)} .corr .ed{grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;align-items:end;padding:8px 0}
+.corr .ed .ancho{grid-column:1 / -1}
 ul.at{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
 ul.at li{position:relative;padding:10px 0 10px 20px;border-top:1px solid var(--line)}
 ul.at li:first-child{border-top:0}
@@ -328,6 +338,7 @@ const cents=v=>{const t=String(v).trim().replace(',','.'); if(!/^\d+(\.\d{1,2})?
 const DEN=[[10000,'$100'],[5000,'$50'],[2000,'$20'],[1000,'$10'],[500,'$5'],[100,'$1'],[50,'50¢'],[25,'25¢'],[10,'10¢'],[5,'5¢'],[1,'1¢']];
 const CONCEPTOS=['Gas','Colas y bebidas','Carrera o transporte','Insumos de cocina','Personal extra','Adelanto a trabajador','Proveedor','Mantenimiento','Otro'];
 const PIDE_DETALLE=['Personal extra','Adelanto a trabajador','Proveedor','Otro'];
+const COD={Efectivo:'ef',Tarjeta:'tc',Transferencia:'tr'};
 const FORMAS=['Efectivo','Tarjeta','Transferencia'];
 const MOTIVOS=['Huésped hospedado, se factura al salir','Cliente sin datos para la factura','Venta pequeña','Anticipo o reserva','Grupo o agencia, se factura después','Otro'];
 const fmtDia=new Intl.DateTimeFormat('en-CA',{timeZone:TZ});
@@ -364,15 +375,20 @@ function remoto(){
     cerrar:(p,pin,den,lote,retiro,recibe)=>rpc('caja_cerrar',{p_persona:p,p_pin:pin,p_den:den,p_lote_c:lote,p_retiro_c:retiro,p_recibe:recibe??null}),
     admin:(p,pin,desde,hasta)=>rpc('caja_admin',{p_persona:p,p_pin:pin,p_desde:desde,p_hasta:hasta}),
     contifico:(p,pin,desde,hasta)=>rpc('caja_contifico',{p_persona:p,p_pin:pin,p_desde:desde,p_hasta:hasta}),
+    correcciones:(p,pin,desde,hasta)=>rpc('caja_correcciones',{p_persona:p,p_pin:pin,p_desde:desde,p_hasta:hasta}),
+    revision:(p,pin,fecha)=>rpc('caja_revision',{p_persona:p,p_pin:pin,p_fecha:fecha}),
+    corregir:(p,pin,fecha,items)=>rpc('caja_corregir',{p_persona:p,p_pin:pin,p_fecha:fecha,p_items:items}),
+    deshacer:(p,pin,id,motivo)=>rpc('caja_deshacer',{p_persona:p,p_pin:pin,p_ajuste:id,p_motivo:motivo}),
     guardarLlave:v=>{try{localStorage.setItem('caja-llave',v);return true}catch(e){return false}}
   };
 }
 
 /* ---------- modo demostración: las mismas reglas, con datos de ejemplo en este navegador ---------- */
 function demo(){
-  const KEY='caja-demo-v3', pinDe=x=>x.rol==='admin'?'1234':'12';
+  const KEY='caja-demo-v4', pinDe=x=>x.rol==='admin'?'1234':'12';
   const PERS=[{id:1,nombre:'Manuel',rol:'cajero',recibe:true},{id:2,nombre:'Israel',rol:'cajero',recibe:false},{id:3,nombre:'Anselmo',rol:'cajero',recibe:false},{id:4,nombre:'Juan',rol:'cajero',recibe:true},{id:5,nombre:'Francisco',rol:'admin',recibe:true},{id:6,nombre:'Mariana',rol:'cajero',recibe:false},{id:7,nombre:'María',rol:'cajero',recibe:false},{id:8,nombre:'Carla',rol:'cajero',recibe:false},{id:9,nombre:'Karina',rol:'cajero',recibe:false},{id:10,nombre:'Patricia',rol:'cajero',recibe:true}];
   const nom=id=>(PERS.find(p=>p.id===id)||{}).nombre;
+  const s2=(l,f)=>l.filter(x=>x.forma===f).reduce((a,x)=>a+x.monto_c,0);
   let S;
   const ahora=()=>new Date(Date.now()+(S.offset||0)*864e5);
   const hoy=()=>fmtDia.format(new Date(ahora().getTime()-4*3600e3));
@@ -380,7 +396,7 @@ function demo(){
   const total=den=>{let t=0; for(const k in (den||{})){const n=den[k]; if(!DEN.some(d=>String(d[0])===String(k))||!Number.isInteger(n)||n<0) return null; t+=n*Number(k);} return t;};
   const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
   const semilla=()=>{
-    S={offset:0,seq:100,jornadas:[],movs:[],contifico:{}};
+    S={offset:0,seq:100,jornadas:[],movs:[],contifico:{},ajustes:[]};
     const h=hoy(), a=masDias(h,-1);
     S.jornadas.push({id:1,fecha:a,quedo_antes_c:1000,abierta_por:'Israel',abierta_at:aLas(a,7,5),apertura_c:1000,cerrada_por:'Manuel',cerrada_at:aLas(a,18,40),cierre_c:20900,lote_c:40882,tardio:false});
     const c=(id,jid,f,hh,mm,forma,fact,monto,por,det,mot)=>({id,jid,tipo:'cobro',forma,facturado:fact,monto_c:monto,por,hora:aLas(f,hh,mm),detalle:det||'',motivo:mot||null});
@@ -392,8 +408,9 @@ function demo(){
       {id:8,jid:1,tipo:'pago',concepto:'Gas',detalle:'',monto_c:1200,por:'Manuel',hora:aLas(a,9,30),recibo:true},
       {id:9,jid:1,tipo:'pago',concepto:'Colas y bebidas',detalle:'',monto_c:1900,por:'Israel',hora:aLas(a,11,15),recibo:true},
       {id:10,jid:1,tipo:'entrega',recibe:'Manuel',monto_c:19000,por:'Manuel',hora:aLas(a,18,41),al_cierre:true,detalle:''});
-    // Contífico se carga a las 4:30 de la madrugada siguiente. El de ayer trae una transferencia que nadie anotó.
-    S.contifico[a]={contifico:{ef:16350,tc:19256,tr:5500},cargado_at:aLas(h,4,30),
+    // Contífico se carga a las 4:30 de la madrugada siguiente. El de ayer trae una transferencia que nadie anotó y otra que se anotó como tarjeta.
+    S.contifico[a]={contifico:{ef:16350,tc:12256,tr:12500},cargado_at:aLas(h,4,30),
+      cobros:[['06601','Efectivo',4500],['06602','Tarjeta',12256],['06603','Efectivo',2350],['06604','Transferencia',7000],['06605','Efectivo',9500],['06606','Transferencia',5500]],
       areas:{Hospedaje:{caja_c:12256,otras_c:0},Restaurante:{caja_c:21850,otras_c:12000},Spa:{caja_c:4500,otras_c:0},Tienda:{caja_c:2500,otras_c:0}}};
     S.contifico[h]={contifico:{ef:18500,tc:4800,tr:7700},cargado_at:aLas(masDias(h,1),4,30),
       areas:{Hospedaje:{caja_c:12000,otras_c:0},Restaurante:{caja_c:14200,otras_c:0},Spa:{caja_c:4800,otras_c:0}}};
@@ -497,6 +514,31 @@ function demo(){
       const e=auth(p,pin,true); if(e) return e; const t=ahora().toISOString();
       return {ok:true,dias:Object.keys(S.contifico).filter(f=>f>=desde&&f<=hasta).sort().reverse().map(f=>{ const c=S.contifico[f];
         return {fecha:f,cargado_at:c.cargado_at<t?c.cargado_at:t,contifico:c.contifico,areas:c.areas,sin_clasificar:[],mixto_c:0,por_cobrar_c:0,sin_autorizar_c:0}; })};
+    },
+    async correcciones(p,pin,desde,hasta){
+      const e=auth(p,pin,true); if(e) return e; const dias={};
+      for(const a of S.ajustes) if(a.fecha>=desde&&a.fecha<=hasta){ const d=dias[a.fecha]||(dias[a.fecha]={suma:{ef:0,tc:0,tr:0},lista:[]}); d.lista.push(a);
+        if(!a.deshecha&&a.tipo!=='factura'){ if(a.forma) d.suma[COD[a.forma]]+=a.monto_c; if(a.forma_antes) d.suma[COD[a.forma_antes]]-=a.monto_antes_c; } }
+      return {ok:true,dias};
+    },
+    async revision(p,pin,fecha){
+      const e=auth(p,pin,true); if(e) return e; const j=S.jornadas.find(x=>x.fecha===fecha), viva=a=>!a.deshecha;
+      const cj=[...vivos(j.id).filter(m=>m.tipo==='cobro'&&m.facturado).map(m=>{const a=S.ajustes.find(x=>viva(x)&&x.mov===m.id); return a&&a.tipo==='quita'?null:{mov:m.id,ajuste:a?a.id:null,forma:a?a.forma:m.forma,monto_c:a?a.monto_c:m.monto_c,hora:m.hora,por:m.por,detalle:m.detalle||'',editable:!a};}).filter(Boolean),
+        ...S.movs.filter(m=>!m.anulado&&m.fact_desp&&m.fact_desp.fecha===fecha).map(m=>({mov:m.id,ajuste:null,forma:m.forma,monto_c:m.monto_c,hora:m.hora,por:m.por,detalle:m.detalle,editable:false})),
+        ...S.ajustes.filter(a=>viva(a)&&a.fecha===fecha&&a.tipo==='agrega').map(a=>({mov:null,ajuste:a.id,forma:a.forma,monto_c:a.monto_c,editable:false}))];
+      const ct=((S.contifico[fecha]||{}).cobros||[]).map(([factura,forma,monto_c])=>({factura,forma,monto_c,marcada:null})), dif={};
+      for(const f of FORMAS) dif[f]=s2(cj,f)-s2(ct,f);
+      for(const c of [...cj]){ const i=ct.findIndex(x=>x.forma===c.forma&&x.monto_c===c.monto_c); if(i>=0){ ct.splice(i,1); cj.splice(cj.indexOf(c),1); } }
+      return {ok:true,fecha,dif,caja:cj,contifico:ct,pendientes:pendientes().filter(m=>m.fecha<=fecha).map(m=>({...m,mov:m.id}))};
+    },
+    async corregir(p,pin,fecha,items){
+      const e=auth(p,pin,true); if(e) return e;
+      for(const i of items){ const m=S.movs.find(x=>x.id===i.mov); if(i.tipo==='factura') m.fact_desp={por:nom(p),fecha,nota:i.factura};
+        S.ajustes.push({id:++S.seq,fecha,tipo:i.tipo,mov:i.mov??null,forma_antes:m?m.forma:null,monto_antes_c:m?m.monto_c:null,forma:i.tipo==='quita'?null:(i.forma||m.forma),monto_c:i.tipo==='quita'?null:(i.monto_c||m.monto_c),factura:i.factura||'',motivo:i.motivo,por:nom(p),at:ahora().toISOString(),deshecha:null}); }
+      guardar(); return {ok:true,guardadas:items.length};
+    },
+    async deshacer(p,pin,id,motivo){
+      const e=auth(p,pin,true); if(e) return e; const a=S.ajustes.find(x=>x.id===id); a.deshecha={por:nom(p),motivo,at:ahora().toISOString()}; guardar(); return {ok:true};
     },
     demoReset(){ semilla(); guardar(); },
     demoDia(){ S.offset=(S.offset||0)+1; guardar(); }
@@ -699,7 +741,7 @@ function htmlMovs(editable){
 }
 
 /* ---------- pasos: quién, PIN, datos, listo ---------- */
-const TIT={abrir:'Abrir caja',turno:'¿Quién va a anotar?',aporte:'Ingreso de administración',entrega:'Entrega a administración',cerrar:'Cerrar caja',anular:'Anular un movimiento',facturado:'Marcar como facturado',admin:'Administración'};
+const TIT={abrir:'Abrir caja',turno:'¿Quién va a anotar?',aporte:'Ingreso de administración',entrega:'Entrega a administración',cerrar:'Cerrar caja',anular:'Anular un movimiento',facturado:'Marcar como facturado',admin:'Administración',corregir:'Corregir un día cerrado',deshacer:'Deshacer una corrección'};
 function iniciar(tipo,id){
   flow={tipo,paso:'quien',p:null,pin:'',d:{id:id?Number(id):null},err:''};
   if(tipo==='admin'){ const adm=E.personas.filter(p=>p.rol==='admin'); if(adm.length===1) elegir(adm[0].id); }
@@ -717,7 +759,7 @@ function htmlFlow(){
   const f=flow; let c='';
   const chips=(grupo,ops,sel,valor=o=>o,texto=o=>o)=>`<div class="chips" data-grupo="${grupo}">${ops.map(o=>`<button type="button" class="chip" data-act="chip" data-k="${esc(valor(o))}" aria-pressed="${String(sel)===String(valor(o))}">${esc(texto(o))}</button>`).join('')}</div>`;
   if(f.paso==='quien'){
-    const lista=f.tipo==='admin'?E.personas.filter(p=>p.rol==='admin'):E.personas;
+    const lista=['admin','corregir','deshacer'].includes(f.tipo)?E.personas.filter(p=>p.rol==='admin'):E.personas;
     c=`<p><b>¿Quién eres?</b></p><div class="grid2">${lista.map(p=>`<button class="btn" data-act="quien" data-p="${p.id}">${esc(p.nombre)}</button>`).join('')}</div><p class="err">${esc(f.err)}</p>`;
   } else if(f.paso==='pin'){
     c=`<p style="text-align:center"><b>${esc(f.p.nombre)}, escribe tu PIN</b></p>
@@ -776,6 +818,11 @@ function htmlFlow(){
       <div class="campo"><label for="f-detalle">Número de factura <span class="muted" style="font-weight:400">(opcional)</span></label><input type="text" id="f-detalle" autocomplete="off" maxlength="80" data-foco></div>
       <p class="muted small">Esto no anota plata nueva: solo quita el cobro de los pendientes.</p>
       <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okFacturado">Sí, ya se facturó</button>`;
+  } else if(f.paso==='revision'){ c=htmlRevision(f);
+  } else if(f.paso==='deshacer'){
+    c=`<p>Vas a deshacer: <b>${esc(textoAjuste(f.d.a))}</b>. No se borra: queda tachada, y el día vuelve a contar lo que anotó el cajero.</p>
+      <div class="campo"><label for="f-detalle">¿Por qué se deshace?</label><input type="text" id="f-detalle" autocomplete="off" maxlength="200" data-foco></div>
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okDeshacer">Seguir con mi PIN</button>`;
   } else if(f.paso==='listo'){
     c=`<p class="aviso ok">${esc(f.d.msg)}</p>${f.d.abrirHoy!=null?`<p class="err">${esc(f.err)}</p><button class="btn pri" data-act="abrirMismo">Abrir la caja de hoy con ${money(f.d.abrirHoy)}</button>`:''}<button class="btn ${f.d.abrirHoy!=null?'':'pri'}" data-act="fin" data-foco>Listo</button>`;
   }
@@ -786,6 +833,11 @@ function alEntrar(){ const g=ENTRA; ENTRA='ent'; const f=HOJA[g].find(x=>filaVac
 async function trasPin(){
   const f=flow; f.err='';
   if(f.tipo==='admin'){ ADM={p:f.p,pin:f.pin,data:null}; flow=null; vista='admin'; pintar(); await cargarAdmin(); return; }
+  if(f.tipo==='corregir'||f.tipo==='deshacer'){
+    const r=f.tipo==='corregir'? await API.corregir(f.p.id,f.pin,f.d.fecha,f.d.items.filter(i=>i.sel).map(({tipo,mov,forma,monto_c,factura,motivo})=>({tipo,mov,forma,monto_c,factura,motivo}))) : await API.deshacer(f.p.id,f.pin,f.d.a.id,f.d.motivo);
+    if(flow!==f) return; f.pin='';
+    if(!r.ok){ f.err=r.error; f.paso=f.tipo==='corregir'?'revision':'deshacer'; pintar(); return; }
+    flow=null; await cargarAdmin(); const d=$('#dia-'+f.d.fecha); if(d&&d.scrollIntoView) d.scrollIntoView({block:'start'}); return; }
   if(f.tipo==='turno'){ TURNO={p:f.p,pin:f.pin}; ULTIMO=null; flow=null; pintar(); alEntrar(); return; }
   if(f.tipo==='abrir'||f.tipo==='cerrar'){ f.paso='conteo'; f.d.tardio=E.estado==='atrasada'; }
   else f.paso=f.tipo;
@@ -949,6 +1001,14 @@ document.addEventListener('click',async ev=>{
   else if(a==='admEntrar'){ iniciar('admin'); }
   else if(a==='admSalir'){ ADM=null; pinEdit=null; pintar(); }
   else if(a==='admRecargar'){ await cargarAdmin(); }
+  else if(a==='revisar'){ b.disabled=true; await abrirRevision(b.dataset.f); b.disabled=false; }
+  else if(a==='edAbrir'){ f.d.ed={mov:Number(b.dataset.mov),modo:b.dataset.modo,forma:b.dataset.forma,monto:(Number(b.dataset.monto)/100).toFixed(2),motivo:''}; f.err=''; pintar(); }
+  else if(a==='edCerrar'){ f.d.ed=null; f.err=''; pintar(); }
+  else if(a==='edOk'){ agregarManual(f); }
+  else if(a==='ctAgregar'){ const x=f.d.r.contifico[Number(b.dataset.i)]; f.d.items.push({sel:true,tipo:'agrega',mov:null,forma:x.forma,monto_c:x.monto_c,factura:x.factura,motivo:'Está en Contífico y no se anotó en la caja.'}); pintar(); }
+  else if(a==='okCorregir'){ if(!f.d.items.some(i=>i.sel)) return; f.p=ADM.p; f.pin=''; f.err=''; f.paso='pin'; pintar(); }
+  else if(a==='deshacer'){ const d=ADM.data.dias.find(x=>x.fecha===b.dataset.f), x=d.corr.lista.find(y=>y.id===Number(b.dataset.id)); flow={tipo:'deshacer',paso:'deshacer',p:null,pin:'',d:{fecha:d.fecha,a:x},err:''}; pintar(); }
+  else if(a==='okDeshacer'){ const m=$('#f-detalle').value.trim(); if(!m) return avisa('Escribe por qué se deshace.'); f.d.motivo=m; f.p=ADM.p; f.pin=''; f.err=''; f.paso='pin'; pintar(); }
   else if(a==='pinEdit'){ pinEdit={id:Number(b.dataset.p),err:'',ok:''}; pintar(); const i=$('#f-np1'); if(i) i.focus(); }
   else if(a==='pinCancel'){ pinEdit=null; pintar(); }
   else if(a==='pinGuardar'){
@@ -990,10 +1050,13 @@ document.addEventListener('keydown',ev=>{
     if(ev.key==='Escape'){ ev.preventDefault(); Object.assign(f,filaNueva(g),{k:f.k}); NK--; AVISO[g]={ok:'',err:''}; pintar(); return; }
     return;
   }
+  if(d&&(d.sug||d.ed)){ if(ev.key==='Enter'){ ev.preventDefault(); if(d.ed) $('[data-act=edOk]').click(); } return; }   // en la revisión, Enter no aprueba nada
   if(ev.key==='Enter'&&ev.target.tagName==='INPUT'){ const p=ev.target.closest('.persona')?$('[data-act=pinGuardar]'):$('#vista .btn.pri'); if(p){ev.preventDefault(); p.click();} }
 });
 document.addEventListener('input',ev=>{
   const d=ev.target.dataset; if(d.den) return recalc();
+  if(d.sug){ flow.d.items[Number(d.sug)].sel=ev.target.checked; pintar(); const el=$(`#vista [data-sug="${d.sug}"]`); if(el) el.focus(); return; }
+  if(d.ed){ flow.d.ed[d.ed]=ev.target.value; return; }
   if(!d.g) return;
   const g=d.g, h=HOJA[g], f=h.find(x=>x.k===Number(d.k)); if(!f) return;
   f[d.c]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;
@@ -1023,7 +1086,10 @@ async function cargarAdmin(){
   if(!r.ok){ ADM.err=r.error; pintar(); return; }
   const c=await API.contifico(ADM.p.id,ADM.pin,masDias(E.hoy,-13),E.hoy);
   if(!ADM) return;
-  unirContifico(r.dias,c); ADM.data=r; ADM.err=''; pintar();
+  const k=await API.correcciones(ADM.p.id,ADM.pin,masDias(E.hoy,-13),E.hoy);
+  if(!ADM) return;
+  unirContifico(r.dias,c); for(const d of r.dias) d.corr=k.ok?(k.dias[d.fecha]||{suma:{ef:0,tc:0,tr:0},lista:[]}):null;   // null: no se pudieron leer
+  ADM.data=r; ADM.err=''; pintar();
 }
 // Primero cuenta y anota a mano quien cierra; la comparación viene después. Por eso lo de Contífico de un día no se usa
 // para nada (ni cifras, ni diferencias, ni avisos) mientras su caja siga abierta, ni antes de que el día esté completo:
@@ -1039,17 +1105,17 @@ function unirContifico(dias,c){
 }
 // Las diferencias de cada día. Todo en centavos; null significa "todavía no se puede saber".
 function cuentas(d,modo){
-  const a=d.ag, todos=modo==='todos', c=d.contifico, reg=d.reg||{ef:0,tc:0,tr:0}, pend=d.pend||{n:0,c:0};
-  const efAnot=a.ef_f+a.ef_s, tcAnot=a.tc_f+a.tc_s, apo=a.aportes||0;
+  const a=d.ag, todos=modo==='todos', c=d.contifico, reg=d.reg||{ef:0,tc:0,tr:0}, k=(d.corr&&d.corr.suma)||{ef:0,tc:0,tr:0}, pend=d.pend||{n:0,c:0};
+  const efAnot=a.ef_f+a.ef_s+k.ef, tcAnot=a.tc_f+a.tc_s+k.tc, apo=a.aportes||0;   // k: lo que suman las correcciones aprobadas
   const difAp=d.quedo_antes_c==null?null:d.apertura_c-d.quedo_antes_c;
   const esperado=todos? d.apertura_c+efAnot+apo-a.pagos-a.ent_dia : (c? d.apertura_c+c.ef+a.ef_s+apo-a.pagos-a.ent_dia : null);
   const difCaja=d.cerrada&&esperado!=null? d.cierre_c-esperado : null;
-  const efVsCont=todos&&c? c.ef-a.ef_f-reg.ef : null;                       // facturado en Contífico que no se anotó (+) o anotado de más (−)
+  const efVsCont=todos&&c? c.ef-a.ef_f-reg.ef-k.ef : null;                       // facturado en Contífico que no se anotó (+) o anotado de más (−)
   const tcVsLote=todos&&d.cerrada&&d.lote_c!=null? d.lote_c-tcAnot : null;   // lote contra lo anotado
-  const tcVsCont=todos&&c? c.tc-a.tc_f-reg.tc : null;                       // lo mismo que efVsCont, con tarjeta
-  const trVsCont=todos&&c? c.tr-a.tr_f-reg.tr : null;                       // y con transferencia
+  const tcVsCont=todos&&c? c.tc-a.tc_f-reg.tc-k.tc : null;                       // lo mismo que efVsCont, con tarjeta
+  const trVsCont=todos&&c? c.tr-a.tr_f-reg.tr-k.tr : null;                       // y con transferencia
   const tcSinExp=d.cerrada&&d.lote_c!=null&&c? d.lote_c-(c.tc-reg.tc)-a.tc_s : null;  // lote sin factura ni explicación
-  return {efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,tcVsCont,trVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre,aportes:apo};
+  return {k,efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,tcVsCont,trVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre,aportes:apo};
 }
 function alertas(d,x,hoy){
   const f=diaCorto(d.fecha), at=[], ab=Math.abs;
@@ -1077,19 +1143,85 @@ function htmlContifico(d,x){
   const c=d.ctf, reg=d.reg||{ef:0,tc:0,tr:0}, A=c.areas||{}, suma=k=>Object.values(A).reduce((a,r)=>a+r[k],0), otras=Object.values(A).some(r=>r.otras_c);
   const areas=['Hospedaje','Restaurante','Spa','Tienda',...(A['Sin clasificar']?['Sin clasificar']:[])];
   const dif=(n,tol)=>{ const mal=Math.abs(n)>tol; return `<td class="${mal?'bad':'ok'}"><b>${money(n)}</b><small>${!mal?'cuadra':n<0?'falta anotar':'anotado de más'}</small></td>`; };
-  const f=[['Efectivo',d.ag.ef_f+reg.ef,c.contifico.ef,TOL_EF],['Tarjeta',d.ag.tc_f+reg.tc,c.contifico.tc,TOL_TC],['Transf.',d.ag.tr_f+reg.tr,c.contifico.tr,TOL_TR]];
+  const f=[['Efectivo',d.ag.ef_f+reg.ef+x.k.ef,c.contifico.ef,TOL_EF,x.k.ef],['Tarjeta',d.ag.tc_f+reg.tc+x.k.tc,c.contifico.tc,TOL_TC,x.k.tc],['Transf.',d.ag.tr_f+reg.tr+x.k.tr,c.contifico.tr,TOL_TR,x.k.tr]];
+  const conK=(a,q)=>`<td>${money(a)}${q?`<small>anotado ${money(a-q)}</small>`:''}</td>`, corr=d.corr;
   const tot=i=>f.reduce((a,r)=>a+r[i],0);
   const notas=[c.mixto_c?`${money(c.mixto_c)} se cobraron de otra forma en Contífico y no entran en la tabla.`:'',c.por_cobrar_c?`${money(c.por_cobrar_c)} facturados siguen por cobrar.`:'',
     c.sin_autorizar_c?`${money(c.sin_autorizar_c)} están en documentos que el SRI todavía no autoriza: salen en "Otras facturas" y no en la comparación.`:'',
     (c.sin_clasificar||[]).length?`Sin área asignada: ${c.sin_clasificar.join('; ')}.`:''].filter(Boolean);
   return caja+`<div class="dos">
     ${x.todos?`<table class="t-caja"><caption>Lo anotado con factura contra lo facturado</caption><thead><tr><th scope="col">Pago</th><th scope="col">Caja</th><th scope="col">Contífico</th><th scope="col">Diferencia</th></tr></thead>
-      <tbody>${f.map(([n,a,b,t])=>`<tr><th scope="row">${n}</th><td>${money(a)}</td><td>${money(b)}</td>${dif(a-b,t)}</tr>`).join('')}</tbody>
+      <tbody>${f.map(([n,a,b,t,q])=>`<tr><th scope="row">${n}</th>${conK(a,q)}<td>${money(b)}</td>${dif(a-b,t)}</tr>`).join('')}</tbody>
       <tfoot><tr><th scope="row">Total</th><td>${money(tot(1))}</td><td>${money(tot(2))}</td><td>${money(tot(1)-tot(2))}</td></tr></tfoot></table>`:''}
     <table class="t-areas"><caption>Ventas por área, según las facturas</caption><thead><tr><th scope="col">Área</th><th scope="col">${otras?'Facturas de la caja':'Ventas'}</th>${otras?'<th scope="col">Otras facturas (agencias)</th>':''}</tr></thead>
       <tbody>${areas.map(n=>{const r=A[n]||{caja_c:0,otras_c:0}; return `<tr><th scope="row">${n}</th><td>${money(r.caja_c)}</td>${otras?`<td>${money(r.otras_c)}</td>`:''}</tr>`;}).join('')}</tbody>
       <tfoot><tr><th scope="row">Total</th><td>${money(suma('caja_c'))}</td>${otras?`<td>${money(suma('otras_c'))}</td>`:''}</tr></tfoot></table></div>
-    <p class="muted small">${notas.map(t=>esc(t)+'<br>').join('')}Datos de Contífico del ${esc(diaCorto(fmtDia.format(new Date(c.cargado_at))))} a las ${hora(c.cargado_at)}.</p></div>`;
+    <p class="muted small">${notas.map(t=>esc(t)+'<br>').join('')}Datos de Contífico del ${esc(diaCorto(fmtDia.format(new Date(c.cargado_at))))} a las ${hora(c.cargado_at)}.</p>
+    ${corr&&corr.lista.length?`<div><p class="lbl">Correcciones</p><ul class="ajs">${corr.lista.map(a=>`<li><span class="${a.deshecha?'nulo':''}">${esc(textoAjuste(a))}</span><span class="bots">${a.deshecha||a.tipo==='factura'?'':`<button class="btn link" data-act="deshacer" data-f="${d.fecha}" data-id="${a.id}">Deshacer</button>`}</span>
+      <small>${esc(a.motivo)} · aprobó ${esc(a.por)} el ${esc(diaCorto(fmtDia.format(new Date(a.at))))} a las ${hora(a.at)}${a.deshecha?` · deshecha por ${esc(a.deshecha.por)}: ${esc(a.deshecha.motivo)}`:''}</small></li>`).join('')}</ul></div>`:''}
+    ${corr&&x.todos?`<div><button class="btn sm" data-act="revisar" data-f="${d.fecha}">Revisar y corregir</button></div>`:''}</div>`;
+}
+/* ---------- correcciones de días cerrados ----------
+   Lo que anotó el cajero no cambia: cada corrección se guarda al lado, con el valor anterior, y vale con el PIN de administración. */
+function textoAjuste(a){
+  const fac=a.factura?`, factura ${a.factura.slice(-5)}`:'', f=x=>x.toLowerCase();
+  if(a.tipo==='agrega') return `Agregar ${money(a.monto_c)} por ${f(a.forma)}${fac}`;
+  if(a.tipo==='quita') return `Quitar ${money(a.monto_antes_c)} por ${f(a.forma_antes)}`;
+  if(a.tipo==='factura') return `Marcar como facturado ${money(a.monto_c)} por ${f(a.forma)}${fac}`;
+  return (a.forma===a.forma_antes?`Cambiar ${f(a.forma)} de ${money(a.monto_antes_c)} a ${money(a.monto_c)}`:a.monto_c===a.monto_antes_c?`Cambiar ${money(a.monto_c)} de ${f(a.forma_antes)} a ${f(a.forma)}`:`Cambiar ${money(a.monto_antes_c)} por ${f(a.forma_antes)} a ${money(a.monto_c)} por ${f(a.forma)}`)+fac;
+}
+const efecto=i=>{ const d={Efectivo:0,Tarjeta:0,Transferencia:0}; if(i.forma) d[i.forma]+=i.monto_c; if(i.forma_antes&&i.tipo!=='factura') d[i.forma_antes]-=i.monto_antes_c; return d; };
+// Solo propone lo que se puede sostener: mismo monto en los dos lados, o una factura sin nada en la caja que pudiera ser ella,
+// y siempre que a esa forma de pago le falte de verdad ese monto (si no, puede estar dentro de un total del día).
+// Lo dudoso (montos parecidos, totales del día) no se propone: queda en la lista para que lo decida administración.
+function sugerir(r){
+  const items=[], dif={...r.dif}, usado=new Set(), cj=r.caja.filter(c=>c.editable), libres=new Set(cj);
+  const total=d=>Object.values(d).reduce((a,x)=>a+Math.abs(x),0);
+  const probar=i=>{ if(dif[i.forma]>TOL_TR-i.monto_c) return false; const e=efecto(i), n={}; for(const k in dif) n[k]=dif[k]+e[k]; if(total(n)>total(dif)) return false; Object.assign(dif,n); items.push({sel:false,...i}); return true; };
+  const ct=r.contifico.map((x,i)=>({...x,i})).filter(x=>!x.marcada);
+  for(const x of ct){ const p=r.pendientes.find(p=>p.forma===x.forma&&p.monto_c===x.monto_c&&!items.some(i=>i.mov===p.mov));
+    if(p&&probar({tipo:'factura',mov:p.mov,forma:x.forma,monto_c:x.monto_c,forma_antes:p.forma,monto_antes_c:p.monto_c,factura:x.factura,motivo:`Se anotó sin factura el ${diaCorto(p.fecha)} (${p.detalle}) y ya la tiene.`})) usado.add(x.i); }
+  for(const x of ct){ if(usado.has(x.i)) continue; const c=[...libres].find(c=>c.monto_c===x.monto_c&&c.forma!==x.forma&&!c.sin_autorizar);
+    if(c&&probar({tipo:'cambia',mov:c.mov,forma:x.forma,monto_c:x.monto_c,forma_antes:c.forma,monto_antes_c:c.monto_c,factura:x.factura,motivo:`En Contífico la factura se pagó por ${x.forma.toLowerCase()}.`})){ usado.add(x.i); libres.delete(c); } }
+  for(const x of ct){ if(usado.has(x.i)||x.forma==='Tarjeta'||[...libres].some(c=>c.forma===x.forma&&!c.sin_autorizar)) continue;
+    if(probar({tipo:'agrega',mov:null,forma:x.forma,monto_c:x.monto_c,factura:x.factura,motivo:'Está en Contífico y no se anotó en la caja.'})) usado.add(x.i); }
+  return items;
+}
+async function abrirRevision(fecha){
+  const r=await API.revision(ADM.p.id,ADM.pin,fecha); if(!ADM) return;
+  if(!r.ok){ errGlobal=r.error; pintar(); errGlobal=''; return; }
+  flow={tipo:'corregir',paso:'revision',p:null,pin:'',err:'',d:{fecha,r,items:sugerir(r),ed:null}}; pintar(); if(window.scrollTo) try{window.scrollTo(0,0);}catch(e){}
+}
+function agregarManual(f){
+  const e=f.d.ed, c=f.d.r.caja.find(x=>x.mov===e.mov), mot=e.motivo.trim(), m=e.modo==='quita'?null:cents(e.monto);
+  if(e.modo!=='quita'&&!(m>0)) return avisa('Revisa el monto: solo números, por ejemplo 12.50.');
+  if(e.modo!=='quita'&&m===c.monto_c&&e.forma===c.forma) return avisa('Cambia la forma de pago o el monto.');
+  if(!mot) return avisa('Escribe por qué se corrige.');
+  f.d.items=f.d.items.filter(i=>i.mov!==e.mov);
+  f.d.items.push({sel:true,tipo:e.modo==='quita'?'quita':'cambia',mov:e.mov,forma:e.modo==='quita'?null:e.forma,monto_c:m,forma_antes:c.forma,monto_antes_c:c.monto_c,factura:'',motivo:mot});
+  f.d.ed=null; f.err=''; pintar();
+}
+function htmlRevision(f){
+  const {r,items,ed,fecha}=f.d, sel=items.filter(i=>i.sel), con={...r.dif}; sel.forEach(i=>{const e=efecto(i); for(const k in con) con[k]+=e[k];});
+  const enLista=m=>items.some(i=>i.mov===m), facs=x=>items.some(i=>i.factura===x.factura&&i.forma===x.forma);
+  const dia=ADM&&ADM.data&&ADM.data.dias.find(d=>d.fecha===fecha), x=dia?cuentas(dia,ADM.data.modo):null, dEf=con.Efectivo-r.dif.Efectivo - sel.filter(i=>i.tipo==='factura'&&i.forma==='Efectivo').reduce((a,i)=>a+i.monto_c,0);
+  const cls=n=>Math.abs(n)>TOL_TC?'bad':'ok', cajaL=r.caja.filter(c=>!enLista(c.mov)||c.mov==null), ctL=r.contifico.map((c,i)=>({...c,i})).filter(c=>c.forma!=='Tarjeta'&&!facs(c)), tj=r.contifico.filter(c=>c.forma==='Tarjeta'&&!facs(c));
+  const edita=c=>`<form class="ed">${ed.modo==='quita'?'':`<div class="campo"><label for="ed-forma">Forma de pago</label><select id="ed-forma" data-ed="forma">${FORMAS.map(o=>`<option${o===ed.forma?' selected':''}>${o}</option>`).join('')}</select></div>
+      <div class="campo"><label for="ed-monto">Monto correcto</label><input type="text" inputmode="decimal" id="ed-monto" data-ed="monto" autocomplete="off" value="${esc(ed.monto)}"></div>`}
+      <div class="campo ancho"><label for="ed-motivo">¿Por qué?</label><input type="text" id="ed-motivo" data-ed="motivo" autocomplete="off" maxlength="200" value="${esc(ed.motivo)}"></div>
+      <button type="button" class="btn sm pri" data-act="edOk">Añadir a la lista</button><button type="button" class="btn sm" data-act="edCerrar">Cancelar</button></form>`;
+  return `<div class="corr bloque"><p><b>${esc(diaLargo(fecha))}.</b> Marca lo que quieras corregir y apruébalo con tu PIN. Lo que anotó el cajero no se borra.</p>
+    <div class="cmp" style="border-top:0;padding-top:0"><table><caption>Diferencia con Contífico</caption><thead><tr><th scope="col">Pago</th><th scope="col">Ahora</th><th scope="col">Con lo marcado</th></tr></thead>
+      <tbody>${FORMAS.map(k=>`<tr><th scope="row">${k}</th><td class="${cls(r.dif[k])}">${money(r.dif[k])}</td><td class="${cls(con[k])}"><b>${money(con[k])}</b></td></tr>`).join('')}</tbody></table></div>
+    <div><h3>Correcciones propuestas</h3>${items.length?items.map((i,n)=>`<label class="chk sug"><input type="checkbox" data-sug="${n}" ${i.sel?'checked':''}><span>${esc(textoAjuste(i))}</span><small>${esc(i.motivo)}${i.tipo==='factura'?' No se puede deshacer.':''}</small></label>`).join(''):'<p class="muted">No hay ninguna segura. Revisa abajo lo que no coincide.</p>'}</div>
+    ${dEf&&x&&x.difCaja!=null?`<p class="aviso warn">Cambia el efectivo del día: la diferencia del cajón pasa de ${money(x.difCaja)} a ${money(x.difCaja-dEf)}. El conteo del cierre sigue igual.</p>`:''}
+    <p class="err">${esc(f.err)}</p>
+    <button class="btn pri" data-act="okCorregir" ${sel.length?'':'disabled'}>${sel.length?`Aprobar ${sel.length} ${sel.length===1?'corrección':'correcciones'}`:'Marca al menos una'}</button>
+    ${cajaL.length||ctL.length||tj.length?`<div><h3>Lo que no coincide</h3><p class="muted small">No lo propongo porque no es seguro. Compáralo con los comprobantes.</p>
+      ${cajaL.length?`<p class="lbl">Anotado en la caja</p><ul class="ajs">${cajaL.map(c=>`<li><span>${money(c.monto_c)} · ${esc(c.forma.toLowerCase())}</span><span class="bots">${c.editable?`<button class="btn link" data-act="edAbrir" data-modo="cambia" data-mov="${c.mov}" data-forma="${c.forma}" data-monto="${c.monto_c}">Cambiar</button><button class="btn link" data-act="edAbrir" data-modo="quita" data-mov="${c.mov}" data-forma="${c.forma}" data-monto="${c.monto_c}">Quitar</button>`:''}</span>
+        <small>${c.mov==null||c.ajuste?'Es una corrección ya aprobada.':`${hora(c.hora)} · anotó ${esc(c.por)}${c.detalle?' · '+esc(c.detalle):''}${c.sin_autorizar?' · en Contífico está en un documento que el SRI no ha autorizado':''}${!c.editable?' · se anotó sin factura y se marcó como facturado este día':''}`}</small>${ed&&ed.mov===c.mov&&c.editable?edita(c):''}</li>`).join('')}</ul>`:''}
+      ${ctL.length||tj.length?`<p class="lbl" style="margin-top:12px">Facturado en Contífico</p><ul class="ajs">${ctL.map(c=>`<li><span>${money(c.monto_c)} · ${esc(c.forma.toLowerCase())} · factura ${esc(c.factura.slice(-5))}</span><span class="bots">${c.marcada?'':`<button class="btn link" data-act="ctAgregar" data-i="${c.i}">Agregar</button>`}</span>${c.marcada?`<small>Ya está en la caja: se anotó sin factura y se marcó como facturado el ${esc(diaCorto(c.marcada))}.</small>`:''}</li>`).join('')}
+        ${tj.length?`<li><span>${money(tj.reduce((a,c)=>a+c.monto_c,0))} · tarjeta · ${tj.length} ${tj.length===1?'factura':'facturas'}</span><small>La tarjeta se suele anotar como un total del día: si no cuadra, cambia ese total.</small></li>`:''}</ul>`:''}</div>`:''}</div>`;
 }
 function htmlAdmin(){
   if(!ADM) return `<div class="panel"><h2>Administración</h2><p>Aquí se ven las diferencias de cada día, los cobros sin factura y los PIN. Entra con tu PIN de administración.</p><button class="btn pri" data-act="admEntrar">Entrar</button></div>`;
@@ -1106,7 +1238,7 @@ function htmlAdmin(){
     ${hayPuso?'<p class="muted small">Neto: lo que cada uno recibió del cajón menos lo que puso.</p>':''}
     ${D.entregas.length?`<dl class="resumen num">${D.entregas.map(e=>`<dt>${esc(e.recibe)}${e.puso_c?` <span class="muted small">· recibió ${money(e.monto_c)} · puso ${money(e.puso_c)}</span>`:''}</dt><dd>${money(e.monto_c-(e.puso_c||0))}</dd>`).join('')}</dl>`:'<p class="muted">Sin entregas en estos días.</p>'}</div>
     <div class="panel"><h2>Pendientes de facturar</h2>${D.sin_factura.length?'<div>'+D.sin_factura.map(m=>`<div class="mov f"><span class="muted num small">${esc(diaCorto(m.fecha))}</span><span class="q">${esc(m.detalle)}</span><span class="m num q">${money(m.monto_c)}</span><span class="d">${esc(m.forma)} · ${esc(m.motivo||'')} · anotó ${esc(m.por)} a las ${hora(m.hora)}</span></div>`).join('')+'</div>':'<p class="muted">No hay cobros pendientes de facturar.</p>'}</div>`;
-  h+=filas.map(({d,x})=>`<div class="panel dia"><div class="fila"><h3>${esc(diaLargo(d.fecha))}</h3><span class="pill ${d.cerrada?'off':'on'}">${d.cerrada?'Cerrada por '+esc(d.cerrada_por):'Abierta'}</span></div>
+  h+=filas.map(({d,x})=>`<div class="panel dia" id="dia-${d.fecha}"><div class="fila"><h3>${esc(diaLargo(d.fecha))}</h3><span class="pill ${d.cerrada?'off':'on'}">${d.cerrada?'Cerrada por '+esc(d.cerrada_por):'Abierta'}</span></div>
       <div class="kv">
         <div><span>Abrió ${esc(d.abierta_por)} con</span>${v(d.apertura_c)}</div>
         <div><span>Efectivo anotado</span>${v(x.efAnot)}</div>
