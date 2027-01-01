@@ -284,8 +284,9 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 .cmp th:first-child{text-align:left;padding-left:0}
 .cmp thead th{border-top:0;color:var(--muted);font-size:.78rem;font-weight:600;vertical-align:bottom}
 .cmp tfoot th,.cmp tfoot td{font-weight:600;border-top-color:var(--line-2)}
-.cmp td b{font-weight:600} .cmp td small{display:block;font-size:.78rem;color:var(--muted)}
+.cmp td{white-space:nowrap} .cmp td b{font-weight:600} .cmp td small{display:block;font-size:.78rem;color:var(--muted)}
 .cmp .bad,.cmp .bad small{color:var(--bad)} .cmp .ok{color:var(--accent)}
+@media (max-width:480px){.cmp th,.cmp td{font-size:.875rem;padding-left:7px} .cmp td small,.cmp thead th{font-size:.74rem}}
 ul.at{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
 ul.at li{position:relative;padding:10px 0 10px 20px;border-top:1px solid var(--line)}
 ul.at li:first-child{border-top:0}
@@ -1076,13 +1077,13 @@ function htmlContifico(d,x){
   const c=d.ctf, reg=d.reg||{ef:0,tc:0,tr:0}, A=c.areas||{}, suma=k=>Object.values(A).reduce((a,r)=>a+r[k],0), otras=Object.values(A).some(r=>r.otras_c);
   const areas=['Hospedaje','Restaurante','Spa','Tienda',...(A['Sin clasificar']?['Sin clasificar']:[])];
   const dif=(n,tol)=>{ const mal=Math.abs(n)>tol; return `<td class="${mal?'bad':'ok'}"><b>${money(n)}</b><small>${!mal?'cuadra':n<0?'falta anotar':'anotado de más'}</small></td>`; };
-  const f=[['Efectivo',d.ag.ef_f+reg.ef,c.contifico.ef,TOL_EF],['Tarjeta',d.ag.tc_f+reg.tc,c.contifico.tc,TOL_TC],['Transferencia',d.ag.tr_f+reg.tr,c.contifico.tr,TOL_TR]];
+  const f=[['Efectivo',d.ag.ef_f+reg.ef,c.contifico.ef,TOL_EF],['Tarjeta',d.ag.tc_f+reg.tc,c.contifico.tc,TOL_TC],['Transf.',d.ag.tr_f+reg.tr,c.contifico.tr,TOL_TR]];
   const tot=i=>f.reduce((a,r)=>a+r[i],0);
   const notas=[c.mixto_c?`${money(c.mixto_c)} se cobraron de otra forma en Contífico y no entran en la tabla.`:'',c.por_cobrar_c?`${money(c.por_cobrar_c)} facturados siguen por cobrar.`:'',
     c.sin_autorizar_c?`${money(c.sin_autorizar_c)} están en documentos que el SRI todavía no autoriza: salen en "Otras facturas" y no en la comparación.`:'',
     (c.sin_clasificar||[]).length?`Sin área asignada: ${c.sin_clasificar.join('; ')}.`:''].filter(Boolean);
   return caja+`<div class="dos">
-    ${x.todos?`<table class="t-caja"><caption>Lo anotado con factura contra lo facturado</caption><thead><tr><th scope="col">Forma de pago</th><th scope="col">Caja</th><th scope="col">Contífico</th><th scope="col">Diferencia</th></tr></thead>
+    ${x.todos?`<table class="t-caja"><caption>Lo anotado con factura contra lo facturado</caption><thead><tr><th scope="col">Pago</th><th scope="col">Caja</th><th scope="col">Contífico</th><th scope="col">Diferencia</th></tr></thead>
       <tbody>${f.map(([n,a,b,t])=>`<tr><th scope="row">${n}</th><td>${money(a)}</td><td>${money(b)}</td>${dif(a-b,t)}</tr>`).join('')}</tbody>
       <tfoot><tr><th scope="row">Total</th><td>${money(tot(1))}</td><td>${money(tot(2))}</td><td>${money(tot(1)-tot(2))}</td></tr></tfoot></table>`:''}
     <table class="t-areas"><caption>Ventas por área, según las facturas</caption><thead><tr><th scope="col">Área</th><th scope="col">${otras?'Facturas de la caja':'Ventas'}</th>${otras?'<th scope="col">Otras facturas (agencias)</th>':''}</tr></thead>
