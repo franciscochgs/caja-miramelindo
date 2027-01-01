@@ -129,10 +129,30 @@ const { chromium } = require('playwright'); const fs=require('fs');
   // Contífico: solo de días cerrados y con el día completo
   const dia=i=>p.locator('.dia').nth(i).innerText().then(t=>t.replace(/\s+/g,' '));
   ok('contífico: el día abierto no muestra nada', /Aparece cuando la caja de este día esté cerrada/.test(await dia(0)) && await p.locator('.dia').nth(0).locator('table').count()===0);
-  ok('contífico: el día ya cerrado y cargado se compara', await p.locator('.dia').nth(1).locator('table').count()===2, await dia(1));
-  ok('contífico: lo que falta anotar se ve por forma de pago', /Transf\. \$0\.00 \$55\.00 −\$55\.00 falta anotar/.test(await dia(2)) && /Efectivo \$163\.50 \$163\.50 \$0\.00 cuadra/.test(await dia(2)), await dia(2));
-  ok('contífico: avisa arriba la transferencia sin anotar', /Contífico tiene \$55\.00 facturados por transferencia que no se anotaron/.test(A));
+  ok('contífico: el día ya cerrado y cargado se compara', await p.locator('.dia').nth(1).locator('table').count()===2 && await p.locator('.dia').nth(0).locator('[data-act=revisar]').count()===0, await dia(1));
+  ok('contífico: lo que falta anotar se ve por forma de pago', /Transf\. \$0\.00 \$125\.00 −\$125\.00 falta anotar/.test(await dia(2)) && /Efectivo \$163\.50 \$163\.50 \$0\.00 cuadra/.test(await dia(2)), await dia(2));
+  ok('contífico: avisa arriba la transferencia sin anotar', /Contífico tiene \$125\.00 facturados por transferencia que no se anotaron/.test(A));
   ok('contífico: áreas y agencias aparte, con su total', /Hospedaje \$122\.56 \$0\.00 Restaurante \$218\.50 \$120\.00 Spa \$45\.00 \$0\.00 Tienda \$25\.00 \$0\.00 Total \$411\.06 \$120\.00/.test(await dia(2)), await dia(2));
+  // correcciones de un día cerrado
+  const fx=async()=>p.evaluate(()=>{const S=JSON.parse(localStorage.getItem('caja-demo-v4')); return {movs:JSON.stringify(S.movs.filter(m=>m.jid===1)),n:S.ajustes.length};});
+  const antes=await fx();
+  await p.locator('.dia').nth(2).locator('[data-act=revisar]').click(); await p.waitForSelector('[data-sug]');
+  ok('corregir: propone el cambio de forma de pago y la factura que falta, sin marcar', /Cambiar \$70\.00 de tarjeta a transferencia, factura 06604/.test(await T()) && /Agregar \$55\.00 por transferencia, factura 06606/.test(await T()) && await p.locator('[data-sug]').count()===2 && await p.locator('[data-act=okCorregir]').isDisabled(), await T());
+  await p.click('[data-sug="0"]'); ok('corregir: muestra cómo queda antes de aprobar', /Transferencia −\$125\.00 −\$55\.00/.test(await T()) && /Aprobar 1 corrección/.test(await T()), await T());
+  await p.click('[data-sug="1"]'); ok('corregir: con las dos cuadra', /Tarjeta \$70\.00 \$0\.00 Transferencia −\$125\.00 \$0\.00/.test(await T()), await T());
+  await p.click('[data-act=okCorregir]'); ok('corregir: pide el PIN de administración', /Francisco, escribe tu PIN/.test(await T()) && (await fx()).n===0);
+  for(const k of '1234') await p.click(`[data-act=tecla][data-k="${k}"]`); await p.waitForSelector('.ajs');
+  ok('corregir: la tabla muestra lo corregido y lo anotado', /Tarjeta \$122\.56 anotado \$192\.56 \$122\.56 \$0\.00 cuadra Transf\. \$125\.00 anotado \$0\.00 \$125\.00 \$0\.00 cuadra/.test(await dia(2)) && /aprobó Francisco/.test(await dia(2)), await dia(2));
+  const desp=await fx(); ok('corregir: lo que anotó el cajero sigue igual', desp.movs===antes.movs && desp.n===2);
+  await p.locator('.dia').nth(2).locator('[data-act=deshacer]').nth(1).click(); await p.click('[data-act=okDeshacer]'); ok('deshacer: pide el motivo', /Escribe por qué se deshace/.test(await T()));
+  await p.fill('#f-detalle','Era de otro día'); await p.click('[data-act=okDeshacer]'); for(const k of '1234') await p.click(`[data-act=tecla][data-k="${k}"]`); await p.waitForSelector('.ajs .nulo');
+  ok('deshacer: queda tachada y deja de sumar', /Transf\. \$70\.00 anotado \$0\.00 \$125\.00 −\$55\.00 falta anotar/.test(await dia(2)) && /deshecha por Francisco: Era de otro día/.test(await dia(2)), await dia(2));
+  // a mano: quitar y cambiar un cobro que no coincide
+  await p.locator('.dia').nth(1).locator('[data-act=revisar]').click(); await p.waitForSelector('[data-act=edAbrir]');
+  const t0=await p.locator('[data-act=edAbrir]').count(); await p.locator('[data-act=edAbrir][data-modo=cambia]').first().click(); await p.click('[data-act=edOk]'); ok('a mano: hay que cambiar algo', /Cambia la forma de pago o el monto/.test(await T()));
+  await p.fill('#ed-monto','1.25'); await p.click('[data-act=edOk]'); ok('a mano: pide el porqué', /Escribe por qué se corrige/.test(await T()));
+  await p.fill('#ed-motivo','Se escribió mal'); await p.press('#ed-motivo','Enter'); ok('a mano: queda en la lista, marcada y sin aprobar', /a \$1\.25/.test(await T()) && /Se escribió mal/.test(await T()) && /Aprobar/.test(await T()) && await p.locator('[data-act=edAbrir]').count()===t0-2, await T());
+  await p.click('[data-act=fin]'); ok('cancelar no guarda nada', (await fx()).n===2);
   await p.click('#tab-caja'); await p.click('#tab-admin'); ok('al salir de administración vuelve a pedir PIN', /Entra con tu PIN/.test(await T()));
   // jornada sin cerrar
   await p.click('#tab-caja'); await p.click('[data-act=demoDia]'); await p.waitForSelector('.pill.late'); ok('atrasada', /no se cerró/.test(await T()));

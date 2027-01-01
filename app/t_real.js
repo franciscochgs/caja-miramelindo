@@ -10,6 +10,7 @@ const fs = require('fs');
   // Tablas y funciones de Contífico: el archivo 01_contifico.sql no está en este repositorio; se indica dónde está.
   if (!process.env.CONTIFICO_SQL) { console.error('Falta CONTIFICO_SQL=ruta de 01_contifico.sql'); process.exit(2); }
   await db.exec(fs.readFileSync(process.env.CONTIFICO_SQL, 'utf8'));
+  if (!process.env.SIN_CORRECCIONES) await db.exec(fs.readFileSync('../db/correcciones.sql', 'utf8'));
   // Carga facturas inventadas de un día, como lo hace la función del servidor. "cuando": el momento de la carga.
   const contifico = async (fecha, docs, cuando) => {
     const ds = docs.map((d, i) => ({ tipo: d.tipo || 'FAC', numero: (d.pos === false ? '001-020-' : '001-002-') + fecha + '-' + i, fecha, hora: d.hora || '12:00', anulado: false, pos: d.pos !== false, saldo_c: 0,
@@ -199,6 +200,27 @@ const fs = require('fs');
   ok('admin: Manuel recibió $13 y puso $3: neto $10', /Entregado a administración \$10\.00/.test(A) && /Manuel · recibió \$13\.00 · puso \$3\.00 \$10\.00/.test(A) && /Puso administración \$3\.00/.test(A), A.slice(A.indexOf('Entregado'), A.indexOf('Entregado') + 300));
   await p.screenshot({ path: 's4.png', fullPage: true });
 
+  // 8b. correcciones: aprobar y deshacer contra la base de verdad
+  if (process.env.SIN_CORRECCIONES) ok('sin la parte de correcciones en la base, Administración funciona igual y no muestra el botón', await p.locator('[data-act=revisar]').count() === 0 && await p.locator('.dia table').count() === 2);
+  else {
+    const fotoDb = async () => JSON.stringify((await db.query('select * from caja.movimientos order by id')).rows) + JSON.stringify((await db.query('select * from caja.jornadas order by id')).rows);
+    const foto0 = await fotoDb();
+    ok('corregir: el botón sale solo en el día cerrado', await p.locator('[data-act=revisar]').count() === 1 && await p.locator('.dia').nth(0).locator('[data-act=revisar]').count() === 0);
+    await p.click('[data-act=revisar]'); await p.waitForSelector('[data-act=okCorregir]'); let C = await T();
+    ok('corregir: con cobros sueltos de la misma forma no propone agregar a ciegas', await p.locator('[data-sug]').count() === 1 && /Agregar \$35\.00 por efectivo/.test(C) && /Lo que no coincide/.test(C) && !/Agregar \$50\.00/.test(C), C);
+    await p.click('[data-sug="0"]'); C = await T(); ok('corregir: si toca efectivo, avisa cómo cambia la diferencia del cajón', /la diferencia del cajón pasa de \$0\.00 a −\$35\.00\. El conteo del cierre sigue igual/.test(C), C);
+    await p.click('[data-sug="0"]'); ok('corregir: al desmarcar se va el aviso y no se puede aprobar', !/diferencia del cajón/.test(await T()) && await p.locator('[data-act=okCorregir]').isDisabled());
+    const n0 = await p.locator('[data-act=ctAgregar]').count(); await p.locator('[data-act=ctAgregar]').first().click(); C = await T();
+    ok('corregir: lo que se agrega a mano queda en la lista y no toca el cajón', /Aprobar 1 corrección/.test(C) && !/diferencia del cajón/.test(C) && await p.locator('[data-act=ctAgregar]').count() === n0 - 1, C);
+    await p.click('[data-act=okCorregir]'); await teclas('1111'); await p.waitForFunction(() => /PIN incorrecto/.test(document.querySelector('#vista').innerText));
+    ok('corregir: con otro PIN no guarda', (await q1('select count(*)::int n from caja.ajustes')).n === 0);
+    await teclas('9090'); await p.waitForSelector('.ajs');
+    r = await q1(`select a.tipo, a.monto_c, a.motivo, p.nombre from caja.ajustes a join caja.personas p on p.id = a.por`); ok('corregir: queda guardada con quién y por qué', r.tipo === 'agrega' && r.monto_c === 5000 && r.nombre === 'Francisco' && !!r.motivo, r);
+    ok('corregir: el día cerrado y lo anotado siguen idénticos', await fotoDb() === foto0); ok('corregir: la tabla lo suma y dice lo anotado', /anotado \$/.test(await dia(1)), await dia(1));
+    await p.click('[data-act=deshacer]'); await p.fill('#f-detalle', 'Era una prueba'); await p.click('[data-act=okDeshacer]'); await teclas('9090'); await p.waitForSelector('.ajs .nulo');
+    ok('deshacer: vuelve a lo anotado', !/anotado \$\d/.test((await dia(1)).split('Correcciones')[0].split('Comparación con Contífico')[1]) && await fotoDb() === foto0, await dia(1));
+  }
+
   // 9. un cajero no entra a administración ni llamando directo
   r = await p.evaluate(async () => (await fetch('/rest/v1/rpc/caja_admin', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'anon-key' }, body: JSON.stringify({ p_llave: localStorage.getItem('caja-llave'), p_persona: 2, p_pin: '11', p_desde: '2020-01-01', p_hasta: '2030-01-01' }) })).json());
   ok('un cajero no obtiene el resumen aunque llame directo al servidor', r.ok === false && r.codigo === 'rol', r);
@@ -246,7 +268,7 @@ const fs = require('fs');
   A2 = await entrarAdmin();
   ok('recién cerrada: avisa cuándo llega, sin adelantar diferencias', /Los datos llegan a las 4:30 de la madrugada/.test(await dia(0)) && !/Contífico tiene \$846\.56/.test(A2), await dia(0));
   const cargado = c => db.query(`update caja.contifico_dia set cargado_at = (fecha + $1::interval) at time zone 'America/Guayaquil' where fecha = caja._hoy()`, [c]);
-  await cargado('1 day 4 hours 30 minutes'); await p.click('[data-act=admRecargar]'); await p.waitForFunction(() => document.querySelector('.dia table')); A2 = await T();
+  await cargado('1 day 4 hours 30 minutes'); await p.click('[data-act=admRecargar]'); await p.waitForFunction(() => document.querySelector('.dia').querySelector('table')); A2 = await T();
   ok('si nadie marca la factura, administración ve los $846.56 como facturados y no anotados', /Contífico tiene \$846\.56 facturados con tarjeta que no se anotaron/.test(A2) && /Tarjeta \$123\.50 \$970\.06 −\$846\.56 falta anotar/.test(await dia(0)), await dia(0));
   await p.click('#tab-caja'); await p.waitForSelector('#pendientes');
   await p.locator('#pendientes .mov:has-text("Hospedaje familia") [data-tipo=facturado]').click(); await pin('Israel', '11'); await p.fill('#f-detalle', '001-002-6500'); await p.click('[data-act=okFacturado]'); await listo(); await p.click('[data-act=fin]');
@@ -266,7 +288,7 @@ const fs = require('fs');
   await db.exec(`alter function public.caja_contifico_no(text, integer, text, date, date) rename to caja_contifico`);
   await p.click('#tab-caja');
 
-  ok('la app nunca tocó las tablas: solo llamó funciones caja_*', llamadas.every(f => /^caja_(estado|crear_llave|verificar|crear_pin|abrir|mov|anular|facturado|cerrar|admin|contifico)$/.test(f)), [...new Set(llamadas)]);
+  ok('la app nunca tocó las tablas: solo llamó funciones caja_*', llamadas.every(f => /^caja_(estado|crear_llave|verificar|crear_pin|abrir|mov|anular|facturado|cerrar|admin|contifico|correcciones|revision|corregir|deshacer)$/.test(f)), [...new Set(llamadas)]);
   console.log(errs.length ? errs.join('\n') : 'sin errores de consola'); console.log(`${n - bad} de ${n} pasan`);
   await b.close(); process.exit(bad || errs.length ? 1 : 0);
 })().catch(e => { console.error('ERROR', e); process.exit(2); });

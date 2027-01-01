@@ -13,6 +13,7 @@ const cents=v=>{const t=String(v).trim().replace(',','.'); if(!/^\d+(\.\d{1,2})?
 const DEN=[[10000,'$100'],[5000,'$50'],[2000,'$20'],[1000,'$10'],[500,'$5'],[100,'$1'],[50,'50¢'],[25,'25¢'],[10,'10¢'],[5,'5¢'],[1,'1¢']];
 const CONCEPTOS=['Gas','Colas y bebidas','Carrera o transporte','Insumos de cocina','Personal extra','Adelanto a trabajador','Proveedor','Mantenimiento','Otro'];
 const PIDE_DETALLE=['Personal extra','Adelanto a trabajador','Proveedor','Otro'];
+const COD={Efectivo:'ef',Tarjeta:'tc',Transferencia:'tr'};
 const FORMAS=['Efectivo','Tarjeta','Transferencia'];
 const MOTIVOS=['Huésped hospedado, se factura al salir','Cliente sin datos para la factura','Venta pequeña','Anticipo o reserva','Grupo o agencia, se factura después','Otro'];
 const fmtDia=new Intl.DateTimeFormat('en-CA',{timeZone:TZ});
@@ -49,15 +50,20 @@ function remoto(){
     cerrar:(p,pin,den,lote,retiro,recibe)=>rpc('caja_cerrar',{p_persona:p,p_pin:pin,p_den:den,p_lote_c:lote,p_retiro_c:retiro,p_recibe:recibe??null}),
     admin:(p,pin,desde,hasta)=>rpc('caja_admin',{p_persona:p,p_pin:pin,p_desde:desde,p_hasta:hasta}),
     contifico:(p,pin,desde,hasta)=>rpc('caja_contifico',{p_persona:p,p_pin:pin,p_desde:desde,p_hasta:hasta}),
+    correcciones:(p,pin,desde,hasta)=>rpc('caja_correcciones',{p_persona:p,p_pin:pin,p_desde:desde,p_hasta:hasta}),
+    revision:(p,pin,fecha)=>rpc('caja_revision',{p_persona:p,p_pin:pin,p_fecha:fecha}),
+    corregir:(p,pin,fecha,items)=>rpc('caja_corregir',{p_persona:p,p_pin:pin,p_fecha:fecha,p_items:items}),
+    deshacer:(p,pin,id,motivo)=>rpc('caja_deshacer',{p_persona:p,p_pin:pin,p_ajuste:id,p_motivo:motivo}),
     guardarLlave:v=>{try{localStorage.setItem('caja-llave',v);return true}catch(e){return false}}
   };
 }
 
 /* ---------- modo demostración: las mismas reglas, con datos de ejemplo en este navegador ---------- */
 function demo(){
-  const KEY='caja-demo-v3', pinDe=x=>x.rol==='admin'?'1234':'12';
+  const KEY='caja-demo-v4', pinDe=x=>x.rol==='admin'?'1234':'12';
   const PERS=[{id:1,nombre:'Manuel',rol:'cajero',recibe:true},{id:2,nombre:'Israel',rol:'cajero',recibe:false},{id:3,nombre:'Anselmo',rol:'cajero',recibe:false},{id:4,nombre:'Juan',rol:'cajero',recibe:true},{id:5,nombre:'Francisco',rol:'admin',recibe:true},{id:6,nombre:'Mariana',rol:'cajero',recibe:false},{id:7,nombre:'María',rol:'cajero',recibe:false},{id:8,nombre:'Carla',rol:'cajero',recibe:false},{id:9,nombre:'Karina',rol:'cajero',recibe:false},{id:10,nombre:'Patricia',rol:'cajero',recibe:true}];
   const nom=id=>(PERS.find(p=>p.id===id)||{}).nombre;
+  const s2=(l,f)=>l.filter(x=>x.forma===f).reduce((a,x)=>a+x.monto_c,0);
   let S;
   const ahora=()=>new Date(Date.now()+(S.offset||0)*864e5);
   const hoy=()=>fmtDia.format(new Date(ahora().getTime()-4*3600e3));
@@ -65,7 +71,7 @@ function demo(){
   const total=den=>{let t=0; for(const k in (den||{})){const n=den[k]; if(!DEN.some(d=>String(d[0])===String(k))||!Number.isInteger(n)||n<0) return null; t+=n*Number(k);} return t;};
   const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
   const semilla=()=>{
-    S={offset:0,seq:100,jornadas:[],movs:[],contifico:{}};
+    S={offset:0,seq:100,jornadas:[],movs:[],contifico:{},ajustes:[]};
     const h=hoy(), a=masDias(h,-1);
     S.jornadas.push({id:1,fecha:a,quedo_antes_c:1000,abierta_por:'Israel',abierta_at:aLas(a,7,5),apertura_c:1000,cerrada_por:'Manuel',cerrada_at:aLas(a,18,40),cierre_c:20900,lote_c:40882,tardio:false});
     const c=(id,jid,f,hh,mm,forma,fact,monto,por,det,mot)=>({id,jid,tipo:'cobro',forma,facturado:fact,monto_c:monto,por,hora:aLas(f,hh,mm),detalle:det||'',motivo:mot||null});
@@ -77,8 +83,9 @@ function demo(){
       {id:8,jid:1,tipo:'pago',concepto:'Gas',detalle:'',monto_c:1200,por:'Manuel',hora:aLas(a,9,30),recibo:true},
       {id:9,jid:1,tipo:'pago',concepto:'Colas y bebidas',detalle:'',monto_c:1900,por:'Israel',hora:aLas(a,11,15),recibo:true},
       {id:10,jid:1,tipo:'entrega',recibe:'Manuel',monto_c:19000,por:'Manuel',hora:aLas(a,18,41),al_cierre:true,detalle:''});
-    // Contífico se carga a las 4:30 de la madrugada siguiente. El de ayer trae una transferencia que nadie anotó.
-    S.contifico[a]={contifico:{ef:16350,tc:19256,tr:5500},cargado_at:aLas(h,4,30),
+    // Contífico se carga a las 4:30 de la madrugada siguiente. El de ayer trae una transferencia que nadie anotó y otra que se anotó como tarjeta.
+    S.contifico[a]={contifico:{ef:16350,tc:12256,tr:12500},cargado_at:aLas(h,4,30),
+      cobros:[['06601','Efectivo',4500],['06602','Tarjeta',12256],['06603','Efectivo',2350],['06604','Transferencia',7000],['06605','Efectivo',9500],['06606','Transferencia',5500]],
       areas:{Hospedaje:{caja_c:12256,otras_c:0},Restaurante:{caja_c:21850,otras_c:12000},Spa:{caja_c:4500,otras_c:0},Tienda:{caja_c:2500,otras_c:0}}};
     S.contifico[h]={contifico:{ef:18500,tc:4800,tr:7700},cargado_at:aLas(masDias(h,1),4,30),
       areas:{Hospedaje:{caja_c:12000,otras_c:0},Restaurante:{caja_c:14200,otras_c:0},Spa:{caja_c:4800,otras_c:0}}};
@@ -182,6 +189,31 @@ function demo(){
       const e=auth(p,pin,true); if(e) return e; const t=ahora().toISOString();
       return {ok:true,dias:Object.keys(S.contifico).filter(f=>f>=desde&&f<=hasta).sort().reverse().map(f=>{ const c=S.contifico[f];
         return {fecha:f,cargado_at:c.cargado_at<t?c.cargado_at:t,contifico:c.contifico,areas:c.areas,sin_clasificar:[],mixto_c:0,por_cobrar_c:0,sin_autorizar_c:0}; })};
+    },
+    async correcciones(p,pin,desde,hasta){
+      const e=auth(p,pin,true); if(e) return e; const dias={};
+      for(const a of S.ajustes) if(a.fecha>=desde&&a.fecha<=hasta){ const d=dias[a.fecha]||(dias[a.fecha]={suma:{ef:0,tc:0,tr:0},lista:[]}); d.lista.push(a);
+        if(!a.deshecha&&a.tipo!=='factura'){ if(a.forma) d.suma[COD[a.forma]]+=a.monto_c; if(a.forma_antes) d.suma[COD[a.forma_antes]]-=a.monto_antes_c; } }
+      return {ok:true,dias};
+    },
+    async revision(p,pin,fecha){
+      const e=auth(p,pin,true); if(e) return e; const j=S.jornadas.find(x=>x.fecha===fecha), viva=a=>!a.deshecha;
+      const cj=[...vivos(j.id).filter(m=>m.tipo==='cobro'&&m.facturado).map(m=>{const a=S.ajustes.find(x=>viva(x)&&x.mov===m.id); return a&&a.tipo==='quita'?null:{mov:m.id,ajuste:a?a.id:null,forma:a?a.forma:m.forma,monto_c:a?a.monto_c:m.monto_c,hora:m.hora,por:m.por,detalle:m.detalle||'',editable:!a};}).filter(Boolean),
+        ...S.movs.filter(m=>!m.anulado&&m.fact_desp&&m.fact_desp.fecha===fecha).map(m=>({mov:m.id,ajuste:null,forma:m.forma,monto_c:m.monto_c,hora:m.hora,por:m.por,detalle:m.detalle,editable:false})),
+        ...S.ajustes.filter(a=>viva(a)&&a.fecha===fecha&&a.tipo==='agrega').map(a=>({mov:null,ajuste:a.id,forma:a.forma,monto_c:a.monto_c,editable:false}))];
+      const ct=((S.contifico[fecha]||{}).cobros||[]).map(([factura,forma,monto_c])=>({factura,forma,monto_c,marcada:null})), dif={};
+      for(const f of FORMAS) dif[f]=s2(cj,f)-s2(ct,f);
+      for(const c of [...cj]){ const i=ct.findIndex(x=>x.forma===c.forma&&x.monto_c===c.monto_c); if(i>=0){ ct.splice(i,1); cj.splice(cj.indexOf(c),1); } }
+      return {ok:true,fecha,dif,caja:cj,contifico:ct,pendientes:pendientes().filter(m=>m.fecha<=fecha).map(m=>({...m,mov:m.id}))};
+    },
+    async corregir(p,pin,fecha,items){
+      const e=auth(p,pin,true); if(e) return e;
+      for(const i of items){ const m=S.movs.find(x=>x.id===i.mov); if(i.tipo==='factura') m.fact_desp={por:nom(p),fecha,nota:i.factura};
+        S.ajustes.push({id:++S.seq,fecha,tipo:i.tipo,mov:i.mov??null,forma_antes:m?m.forma:null,monto_antes_c:m?m.monto_c:null,forma:i.tipo==='quita'?null:(i.forma||m.forma),monto_c:i.tipo==='quita'?null:(i.monto_c||m.monto_c),factura:i.factura||'',motivo:i.motivo,por:nom(p),at:ahora().toISOString(),deshecha:null}); }
+      guardar(); return {ok:true,guardadas:items.length};
+    },
+    async deshacer(p,pin,id,motivo){
+      const e=auth(p,pin,true); if(e) return e; const a=S.ajustes.find(x=>x.id===id); a.deshecha={por:nom(p),motivo,at:ahora().toISOString()}; guardar(); return {ok:true};
     },
     demoReset(){ semilla(); guardar(); },
     demoDia(){ S.offset=(S.offset||0)+1; guardar(); }
