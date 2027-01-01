@@ -117,11 +117,11 @@ function leerFila(g,f){
   const sinf=E.modo!=='todos'||f.sinf, ms=[];
   for(const [c,forma] of [['ef','Efectivo'],['tc','Tarjeta'],['tr','Transferencia']]){
     if(!f[c].trim()) continue; const m=cents(f[c]); if(!(m>0)) return {falta:`Revisa el monto en ${forma}: ${mal}`,c};
-    ms.push({c,txt:`${money(m)} en ${forma.toLowerCase()}`,datos:{tipo:'cobro',monto_c:m,forma,facturado:!sinf,motivo:sinf?f.mot:null,detalle:det}});
+    ms.push({c,txt:`${money(m)} en ${forma.toLowerCase()}`,datos:{tipo:'cobro',monto_c:m,forma,facturado:!sinf,motivo:sinf?f.mot:null,detalle:sinf?det:''}});
   }
   if(!ms.length) return {falta:'Escribe el monto en Efectivo, Tarjeta o Transferencia.',c:'ef'};
-  if(sinf&&!f.mot) return {falta:'Elige por qué no hay factura.',c:'mot'};
   if(sinf&&!det) return {falta:'Escribe en Detalle qué se cobró y a quién.',c:'det'};
+  if(sinf&&!f.mot) return {falta:'Elige por qué no hay factura.',c:'mot'};
   return {movs:ms,sinf};
 }
 // Guarda una fila. "callado" = se salió de la fila sin Enter: si le falta algo no mueve el cursor, solo la marca.
@@ -283,10 +283,10 @@ document.addEventListener('keydown',ev=>{
     if(ev.key==='Enter'){ ev.preventDefault();
       if(filaVacia(g,f)){ if(h[i+1]) enfocar(g,h[i+1].k,d.c); return; }
       if(leerFila(g,f).falta){ guardarFila(g,k); return; }
-      ajustarHoja(); const sig=h[i+1], c=g==='sal'?'det':(d.c==='mot'||d.c==='sinf'?'ef':d.c);   // entradas: baja en la misma columna, como en Excel; salidas: vuelve a Detalle
+      ajustarHoja(); const sig=h[i+1], c=g==='sal'?'det':(['ef','tc','tr'].includes(d.c)?d.c:colMonto(f));   // entradas: baja en la misma columna, como en Excel; salidas: vuelve a Detalle
       if(!celda(g,sig.k,c)) pintar();
       enfocar(g,sig.k,c); guardarFila(g,k); return; }
-    if((ev.key==='ArrowDown'||ev.key==='ArrowUp')&&ev.target.tagName==='INPUT'){ const o=h[i+(ev.key==='ArrowDown'?1:-1)]; if(o){ ev.preventDefault(); enfocar(g,o.k,d.c); } return; }
+    if((ev.key==='ArrowDown'||ev.key==='ArrowUp')&&ev.target.tagName==='INPUT'){ const o=h[i+(ev.key==='ArrowDown'?1:-1)]; if(o){ ev.preventDefault(); enfocar(g,o.k,celda(g,o.k,d.c)?d.c:colMonto(f)); } return; }
     if(ev.key==='Escape'){ ev.preventDefault(); Object.assign(f,filaNueva(g),{k:f.k}); NK--; AVISO[g]={ok:'',err:''}; pintar(); return; }
     return;
   }
@@ -297,9 +297,15 @@ document.addEventListener('input',ev=>{
   if(!d.g) return;
   const g=d.g, h=HOJA[g], f=h.find(x=>x.k===Number(d.k)); if(!f) return;
   f[d.c]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;
-  if(f.mal){ f.mal=false; const fila=ev.target.closest('.borr'); if(fila) fila.classList.remove('mal'); }
-  if(d.c==='sinf'){ if(!f.sinf) f.mot=''; pintar(); if(f.sinf) enfocar(g,f.k,'mot'); return; }
+  if(f.mal){ f.mal=false; const fila=ev.target.closest('.borr'); if(fila) fila.classList.remove('mal');
+    if(!h.some(x=>x.mal)){ AVISO[g].err=''; const e=$(g==='ent'?'#q-errC':'#q-errP'); if(e) e.textContent=''; } }   // el aviso es de esa fila: se va con ella
+  if(d.c==='sinf'){ if(!f.sinf){ f.mot=''; f.det=''; } pintar(); enfocar(g,f.k,f.sinf?'det':colMonto(f)); return; }
   if(!filaVacia(g,h[h.length-1])){ ajustarHoja(); pintar(); }   // siempre queda una fila vacía al final
+});
+// En Entradas, tocar la casilla "Sin fact." (o su borde) no es salir de la fila: sin esto, el cobro se guardaría como facturado antes de marcarla.
+document.addEventListener('mousedown',ev=>{
+  const t=ev.target, fila=t.closest&&t.closest('[data-fila="ent"]');
+  if(fila&&fila.contains(document.activeElement)&&!t.matches('input[type=text],select,option')) ev.preventDefault();
 });
 // Al salir de una fila (clic o Tab a otra parte), si está completa se guarda sola.
 document.addEventListener('focusout',ev=>{

@@ -190,6 +190,7 @@ let TURNO=null, ULTIMO=null, IRFIN=null, NK=0, NOCIERRA=false;
 const VACIAS=3, HOJA={ent:[],sal:[]}, AVISO={ent:{ok:'',err:''},sal:{ok:'',err:''}};
 const filaNueva=g=>g==='ent'?{k:++NK,det:'',ef:'',tc:'',tr:'',sinf:false,mot:'',mal:false,ocupada:false}:{k:++NK,det:'',monto:'',recibo:false,mal:false,ocupada:false};
 const filaVacia=(g,f)=>g==='ent'? !(f.det.trim()||f.ef.trim()||f.tc.trim()||f.tr.trim()||f.sinf) : !(f.det.trim()||f.monto.trim()||f.recibo);
+const colMonto=f=>['ef','tc','tr'].find(c=>f[c].trim())||'ef';   // la columna donde se escribió el monto
 function ajustarHoja(){ for(const g of ['ent','sal']){ const h=HOJA[g]; while(h.length<VACIAS||!filaVacia(g,h[h.length-1])) h.push(filaNueva(g)); } }
 const hayBorradores=()=>['ent','sal'].some(g=>HOJA[g].some(f=>!filaVacia(g,f)));
 function limpiarHoja(){ HOJA.ent=[]; HOJA.sal=[]; AVISO.ent={ok:'',err:''}; AVISO.sal={ok:'',err:''}; }
@@ -322,14 +323,17 @@ function htmlMovs(editable){
   if(rapido) ajustarHoja();
   const cls=m=>`hfila mov ${m.anulado?'nulo':''} ${ULTIMO&&ULTIMO.ids.includes(m.id)?'nueva':''}`;
   const anular=m=>!m.anulado&&editable?`<button class="btn link" data-act="flow" data-tipo="anular" data-id="${m.id}">Anular</button>`:'';
-  const pie=(m,hay)=>` <span class="muted por">${hay?'· ':''}${esc(m.por)}</span>`+(m.anulado?` <span class="muted">· anuló ${esc(m.anulado.por)}: ${esc(m.anulado.motivo)}</span>`:'');
+  const anulo=m=>m.anulado?` <span class="muted">· anuló ${esc(m.anulado.por)}: ${esc(m.anulado.motivo)}</span>`:'';
+  const pie=(m,hay)=>` <span class="muted por">${hay?'· ':''}${esc(m.por)}</span>`+(hay?anulo(m):'');
   const nulo=m=>m.anulado?'<span class="tag nulo">Anulado</span> ':'';
   const det=(m,dentro,hay=true)=>`<span class="c-det" title="${esc(hora(m.hora))} · anotó ${esc(m.por)}"><span class="muted num h">${hora(m.hora)}</span>${dentro}${pie(m,hay)}</span>`;   // el title dice quién anotó aunque la casilla sea angosta
   const filaE=m=>{
     const cobro=m.tipo==='cobro', col=cobro?FORMAS.indexOf(m.forma):0;
     const tags=nulo(m)+(cobro?(!m.facturado&&!m.anulado?(m.facturado_despues?'<span class="tag cobro">Facturado después</span> ':'<span class="tag sinf">Sin factura</span> '):''):'<span class="tag aporte">Ingreso</span> ');
     const txt=cobro?esc(m.detalle||''):tituloMov(m), extra=cobro&&!m.facturado&&m.motivo?` <span class="muted">· ${esc(m.motivo.toLowerCase())}</span>`:'';
-    return `<div class="${cls(m)}">${det(m,`${tags}<span class="q">${txt}</span>${extra}`,!!(tags||txt))}${[0,1,2].map(i=>`<span class="n num ${i===col?'m':''}">${i===col?money(m.monto_c):''}</span>`).join('')}<span class="c-x">${anular(m)}</span></div>`;
+    // Un cobro con factura es una sola línea: hora, quién anotó y el monto. Lo demás (sin factura, ingreso, anulado, detalles antiguos) va en una segunda línea.
+    const mas=tags||txt?`<span class="c-mas">${tags}<span class="q">${txt}</span>${extra}${anulo(m)}</span>`:'';
+    return `<div class="${cls(m)}">${det(m,'',false)}${[0,1,2].map(i=>`<span class="n num ${i===col?'m':''}">${i===col?money(m.monto_c):''}</span>`).join('')}<span class="c-x">${anular(m)}</span>${mas}</div>`;
   };
   const filaS=m=>{
     const pago=m.tipo==='pago', tags=nulo(m)+(pago?'':'<span class="tag entrega">Entrega</span> ');
@@ -343,10 +347,9 @@ function htmlMovs(editable){
   const chk=(g,f,i,c,al)=>`<label class="chk"><input type="checkbox" ${at(g,f,i,c)} ${f[c]?'checked':''} aria-label="${al}"></label>`;
   const borrE=(f,i)=>{ const sinf=!todos||f.sinf;
     return `<div class="hfila borr ${f.mal?'mal':''} ${f.ocupada?'ocupada':''}" data-fila="ent" data-k="${f.k}">
-      ${txt('ent',f,i,'det',sinf?'Qué se cobró y a quién':'Detalle','Detalle de la entrada','','maxlength="200"')}
-      ${num('ent',f,i,'ef','Efectivo')}${num('ent',f,i,'tc','Tarjeta')}${num('ent',f,i,'tr','Transferencia')}
+      <span class="c-vac"></span>${num('ent',f,i,'ef','Efectivo')}${num('ent',f,i,'tc','Tarjeta')}${num('ent',f,i,'tr','Transferencia')}
       ${todos?chk('ent',f,i,'sinf','No se hizo la factura'):'<span></span>'}
-      ${sinf?`<select ${at('ent',f,i,'mot')} aria-label="Por qué no hay factura"><option value="">¿Por qué no hay factura?</option>${MOTIVOS.map(o=>`<option ${o===f.mot?'selected':''}>${esc(o)}</option>`).join('')}</select>`:''}
+      ${sinf?`<div class="sf">${txt('ent',f,i,'det','Detalle: qué se cobró y a quién','Detalle: qué se cobró y a quién','','maxlength="200"')}<select ${at('ent',f,i,'mot')} aria-label="Por qué no hay factura"><option value="">¿Por qué no hay factura?</option>${MOTIVOS.map(o=>`<option ${o===f.mot?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`:''}
     </div>`; };
   const borrS=(f,i)=>`<div class="hfila borr ${f.mal?'mal':''} ${f.ocupada?'ocupada':''}" data-fila="sal" data-k="${f.k}">
       ${txt('sal',f,i,'det','Qué se pagó o a quién','Qué se pagó o a quién','','maxlength="200"')}${num('sal',f,i,'monto','Cuánto se pagó')}
@@ -361,8 +364,8 @@ function htmlMovs(editable){
   return `<div class="listas">
     <div class="panel" id="listaEntradas"><div class="fila"><h2>Entradas</h2><b class="num tot">${money(ef+tc+tr+ad)}</b></div>
       ${mini([['Efectivo',ef],['Tarjeta',tc],['Transferencia',tr],...(ad?[['De administración',ad]]:[])])}
-      ${hoja('ent',`<span>Detalle</span><span class="n">Efectivo</span><span class="n">Tarjeta</span><span class="n">Transf.</span><span class="c-x">${rapido&&todos?'Sin fact.':''}</span>`,ent.map(filaE),HOJA.ent.map(borrE),'Todavía no hay entradas.','una entrada')}
-      ${pieHoja('ent','C','Escribe el monto en su columna y aprieta <b>Enter</b> (o pasa a otra fila): se guarda sola y baja a la siguiente.')}</div>
+      ${hoja('ent',`<span>Hora</span><span class="n">Efectivo</span><span class="n">Tarjeta</span><span class="n">Transf.</span><span class="c-x">${rapido&&todos?'Sin fact.':''}</span>`,ent.map(filaE),HOJA.ent.map(borrE),'Todavía no hay entradas.','una entrada')}
+      ${pieHoja('ent','C','Escribe el monto en su columna y aprieta <b>Enter</b> (o pasa a otra fila): se guarda sola y baja a la siguiente.'+(todos?' Si no hay factura, marca <b>Sin fact.</b> y escribe el detalle.':''))}</div>
     <div class="panel" id="listaSalidas"><div class="fila"><h2>Salidas</h2><b class="num tot">${money(pg+en)}</b></div>
       ${mini([['Pagos',pg],['Entregas a administración',en]])}
       ${hoja('sal',`<span>Detalle</span><span class="n">Monto</span><span class="c-r">Recibo</span><span class="c-x"></span>`,sal.map(filaS),HOJA.sal.map(borrS),'Todavía no hay salidas.','una salida')}

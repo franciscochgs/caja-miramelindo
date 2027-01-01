@@ -86,9 +86,9 @@ const fs = require('fs');
   ok('quien abrió queda anotando, sin volver a poner el PIN', /Anotando ahora: Israel/.test(await T()) && await p.locator('.borr').count() === 6);
   await cobro('20', 'Efectivo');
   await cobro('82,72', 'Tarjeta', ['Cliente sin datos para la factura', 'Almuerzo, familia francesa']);
-  ok('hoja: el monto y Enter; la fila queda vacía y el cursor en la misma columna de la fila siguiente', await p.inputValue('#h-ent-0-tc') === '' && await p.inputValue('#h-ent-0-det') === '' && !(await p.isChecked('#h-ent-0-sinf')) && await p.evaluate(() => document.activeElement.id) === 'h-ent-0-tc');
+  ok('hoja: el monto y Enter; la fila queda vacía y el cursor en la misma columna de la fila siguiente', await p.inputValue('#h-ent-0-tc') === '' && await p.locator('#h-ent-0-det').count() === 0 && !(await p.isChecked('#h-ent-0-sinf')) && await p.evaluate(() => document.activeElement.id) === 'h-ent-0-tc');
   let r = (await db.query(`select m.tipo, m.monto_c, m.forma, m.facturado, m.motivo, m.detalle, pp.nombre por from caja.movimientos m join caja.personas pp on pp.id = m.por order by m.id`)).rows;
-  ok('los dos cobros quedaron en la base (acepta coma decimal)', r.length === 2 && r[0].monto_c === 2000 && r[0].facturado === true && r[1].monto_c === 8272 && r[1].facturado === false && r[1].detalle === 'Almuerzo, familia francesa' && r[0].por === 'Israel' && r[1].motivo === 'Cliente sin datos para la factura', r);
+  ok('los dos cobros quedaron en la base (acepta coma decimal)', r.length === 2 && r[0].monto_c === 2000 && r[0].facturado === true && r[0].detalle === '' && r[0].motivo === null && r[1].monto_c === 8272 && r[1].facturado === false && r[1].detalle === 'Almuerzo, familia francesa' && r[0].por === 'Israel' && r[1].motivo === 'Cliente sin datos para la factura', r);
   await turno('Manuel', '22'); await p.fill('#h-sal-0-det', 'GAS'); await p.fill('#h-sal-0-monto', '12'); await p.check('#h-sal-0-recibo');
   await p.focus('#h-sal-0-monto'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await guardado('#h-sal-0-monto', 'P');
   ok('Enter dos veces seguidas: se guarda una sola vez', (await q1(`select count(*)::int n from caja.movimientos where tipo='pago'`)).n === 1);
@@ -144,6 +144,16 @@ const fs = require('fs');
   ok('fila a medias: no deja cerrar y lo dice', /filas escritas sin guardar/.test(await T()) && await p.locator('[data-act=tecla],[data-act=okConteo]').count() === 0);
   await p.press('#h-sal-0-det', 'Escape');
   ok('al borrar la fila a medias, el aviso se va', !/filas escritas sin guardar/.test(await T()));
+
+  // 6f. marcar y desmarcar "Sin fact.": lo que se había escrito no viaja escondido en un cobro con factura
+  await p.fill('#h-ent-0-tr', '7.77'); await p.check('#h-ent-0-sinf'); await p.fill('#h-ent-0-det', 'no debe guardarse'); await p.selectOption('#h-ent-0-mot', { label: 'Venta pequeña' }); await p.locator('#listaEntradas .borr .chk').first().click();
+  await p.press('#h-ent-0-tr', 'Enter'); await guardado('#h-ent-0-tr', 'C');
+  r = await q1(`select forma, facturado, motivo, detalle from caja.movimientos where monto_c = 777`);
+  ok('desmarcado: queda con factura, sin detalle ni motivo', r && r.forma === 'Transferencia' && r.facturado === true && r.motivo === null && r.detalle === '', r);
+  // 6g. los cobros con factura que ya tenían detalle (los de antes de este cambio) se siguen viendo
+  await db.exec(`insert into caja.movimientos (jornada_id, tipo, monto_c, por, forma, facturado, detalle) select j.id, 'cobro', 888, 2, 'Transferencia', true, 'RESTAURANTE' from caja.jornadas j where cerrada_at is null`);
+  await p.click('#tab-caja'); await p.waitForFunction(() => /RESTAURANTE/.test(document.querySelector('#listaEntradas').innerText));
+  ok('los detalles anteriores no se pierden', await p.locator('#listaEntradas .mov:has-text("RESTAURANTE")').count() === 1);
 
   // 7. cierre. Esperado: 15.50 + 20 + 3 (ingreso de administración) - 12 - 1.50 - 7 = 18.00
   await p.click('[data-tipo=cerrar]'); await pin('Manuel', '22'); await p.waitForSelector('#den-1000');

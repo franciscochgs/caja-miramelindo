@@ -19,6 +19,8 @@
   --ink:#182F42; --muted:#526577; --line:#DCE2E5; --line-2:#C5CFD5;
   --accent:#0B4066; --accent-2:#164E72; --accent-ink:#FFFFFF; --accent-soft:#EAF2F8;
   --bad:#B44740; --bad-soft:#FBECE9;
+  --entra:#2C6E52; --entra-soft:#EBF4EE; --entra-line:#C3DCCE; --entra-icono:#D3E7DB;   /* Entradas: verde medio */
+  --sale:#7A2F45; --sale-soft:#F7EDF0; --sale-line:#E3CAD1; --sale-icono:#EDD8DE;        /* Salidas: vino */
   --llamar:#F2B33D; --llamar-2:#E19F22;
   --ok:#0B4066; --ok-soft:#EAF2F8; --warn:#B44740; --warn-soft:#FBECE9;
   --font-t:'Fraunces',Georgia,'Times New Roman',serif;
@@ -43,8 +45,8 @@
   --ib-caja:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20v-8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8'/%3E%3Cpath d='M2 20h20'/%3E%3Cpath d='M8 10V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v5'/%3E%3Cpath d='M11 7h2'/%3E%3Cpath d='M8 14h.01M12 14h.01M16 14h.01'/%3E%3Cpath d='M10 17.5h4'/%3E%3C/svg%3E");
   --ib-billetera:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1'/%3E%3Cpath d='M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'/%3E%3C/svg%3E");
   --ib-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-  --ib-entra:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B4066' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 7 7 17'/%3E%3Cpath d='M17 17H7V7'/%3E%3C/svg%3E");
-  --ib-sale:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23526577' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E");
+  --ib-entra:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232C6E52' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 7 7 17'/%3E%3Cpath d='M17 17H7V7'/%3E%3C/svg%3E");
+  --ib-sale:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A2F45' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E");
 }
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html,body{margin:0}
@@ -196,9 +198,16 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 @media (min-width:1000px){.listas{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
 .listas .panel{container-type:inline-size}
 #listaEntradas>.fila h2,#listaSalidas>.fila h2{display:flex;align-items:center;gap:10px}
-#listaEntradas>.fila h2::before,#listaSalidas>.fila h2::before{content:"";flex:none;width:34px;height:34px;border-radius:10px;background:var(--accent-soft) var(--ib-entra) center/18px no-repeat}
-#listaSalidas>.fila h2::before{background-color:var(--neutro-soft);background-image:var(--ib-sale)}
-#listaEntradas .tot{color:var(--accent)} #listaSalidas .tot{color:var(--ink)}
+#listaEntradas>.fila h2::before,#listaSalidas>.fila h2::before{content:"";flex:none;width:34px;height:34px;border-radius:10px;background:var(--tono-icono) var(--ib-entra) center/18px no-repeat}
+#listaSalidas>.fila h2::before{background-image:var(--ib-sale)}
+/* Entradas en verde y Salidas en vino: solo el encabezado, el total y la casilla donde se escribe. Lo demás queda igual. */
+#listaEntradas{--tono:var(--entra);--tono-soft:var(--entra-soft);--tono-line:var(--entra-line);--tono-icono:var(--entra-icono);--tono-anillo:0 0 0 3px rgba(44,110,82,.18)}
+#listaSalidas{--tono:var(--sale);--tono-soft:var(--sale-soft);--tono-line:var(--sale-line);--tono-icono:var(--sale-icono);--tono-anillo:0 0 0 3px rgba(122,47,69,.16)}
+#listaEntradas,#listaSalidas{border-color:var(--tono-line)}
+#listaEntradas>.fila,#listaSalidas>.fila{margin:-20px -20px 0;padding:14px 20px;background:var(--tono-soft);border-bottom:1px solid var(--tono-line);border-radius:calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0}
+#listaEntradas>.fila h2,#listaSalidas>.fila h2,#listaEntradas .tot,#listaSalidas .tot{color:var(--tono)}
+.listas .hoja .borr input[type=text]:focus,.listas .hoja .borr select:focus,.listas .hoja .borr .chk input:focus-visible{border-color:var(--tono);box-shadow:var(--tono-anillo)}
+.listas .hoja .borr .chk input:checked{background-color:var(--tono);border-color:var(--tono)}
 #pendientes>.fila .tot{color:var(--bad)}
 .listas .panel>p.muted{border:1px dashed var(--line-2);border-radius:var(--r-s);padding:18px;text-align:center;background:var(--campo);font-size:.95rem}
 .filas{overflow-y:auto;max-height:min(62vh,640px);overscroll-behavior:contain;margin-right:-10px;padding-right:10px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
@@ -221,6 +230,10 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
    Se escribe el monto en su columna y Enter guarda la fila y baja a la siguiente. */
 .hoja{--cols:minmax(0,1fr) 86px 86px 86px 62px}
 .hoja.sal{--cols:minmax(0,1fr) 92px 58px 62px}
+/* Entradas: con factura solo se escriben los montos. El detalle y el motivo salen debajo, a todo el ancho, al marcar "Sin fact.". */
+.hoja.ent{--cols:minmax(104px,.8fr) repeat(3,minmax(70px,1fr)) 62px}
+.hoja .c-mas{grid-column:1 / -1;min-width:0;overflow-wrap:anywhere;font-size:.9rem;line-height:1.35;padding:0 0 8px}
+.hoja .sf{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:6px;margin:4px 0 8px}
 .hoja .hfila{display:grid;grid-template-columns:var(--cols);column-gap:6px;align-items:center;padding:0;min-height:38px;border-top:1px solid var(--line)}
 .hoja .hfila.cab{position:sticky;top:0;z-index:1;min-height:32px;border-top:0;border-bottom:1px solid var(--line-2);background:var(--surface);color:var(--muted);font-size:.78rem;font-weight:600}
 .hoja .hfila.cab+.hfila{border-top:0}
@@ -234,7 +247,6 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 .hoja .borr input[type=text],.hoja .borr select{min-height:36px;padding:4px 8px;font-size:.95rem;border-radius:7px;background:var(--surface)}
 .hoja .borr input.n{font-weight:600;font-variant-numeric:tabular-nums;padding:4px 7px}
 .hoja .borr .chk{justify-content:center;min-height:36px;gap:0}
-.hoja .borr select{grid-column:1 / -1;margin:0 0 6px}
 .hoja .borr.mal input[type=text],.hoja .borr.mal select{border-color:var(--bad);background:var(--bad-soft)}
 .hoja .borr.ocupada{opacity:.55}
 .hoja .empezar{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 10px;width:100%;margin-top:8px;padding:12px;min-height:52px;border:1.5px dashed var(--llamar-2);border-radius:var(--r-s);background:#FFF8E8;color:var(--ink);font:inherit;cursor:pointer;text-align:center}
@@ -242,10 +254,14 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 .hoja .empezar:focus-visible{outline:none;box-shadow:var(--anillo)}
 @media (hover:hover){.hoja .empezar:hover{background:var(--llamar);border-style:solid;border-color:var(--llamar)} .hoja .empezar:hover span{color:var(--ink)}}
 .hoja-pie{margin-top:10px;display:grid;gap:4px} .hoja-pie p{margin:0} .hoja-pie .err{min-height:0}
+/* El aviso va en recuadro y con signo, para que no se confunda con el vino de Salidas. */
+.hoja-pie .err:not(:empty){display:flex;gap:8px;align-items:baseline;background:var(--bad-soft);border:1px solid var(--bad);border-radius:var(--r-s);padding:8px 12px}
+.hoja-pie .err:not(:empty)::before{content:"!";flex:none;width:18px;height:18px;border-radius:50%;background:var(--bad);color:#fff;font-size:.8rem;font-weight:700;line-height:18px;text-align:center}
 @container (max-width:420px){
-  .hoja{--cols:repeat(3,minmax(0,1fr)) 52px} .hoja.sal{--cols:minmax(0,1fr) 52px 52px}
+  .hoja.ent{--cols:repeat(3,minmax(0,1fr)) 52px} .hoja.sal{--cols:minmax(0,1fr) 52px 52px}
   .hoja .hfila>:first-child{grid-column:1 / -1} .hoja .hfila.cab>:first-child{display:none}
   .hoja .mov .c-det{padding-bottom:0} .hoja .mov{padding-bottom:6px}
+  .hoja .c-vac{display:none} .hoja .mov .c-det{order:-2} .hoja .c-mas{order:-1;padding-bottom:0} .hoja .sf{grid-template-columns:minmax(0,1fr);margin:0}
   .hoja .borr{padding:4px 0;row-gap:4px;border-top-color:var(--line)}
 }
 
@@ -476,6 +492,7 @@ let TURNO=null, ULTIMO=null, IRFIN=null, NK=0, NOCIERRA=false;
 const VACIAS=3, HOJA={ent:[],sal:[]}, AVISO={ent:{ok:'',err:''},sal:{ok:'',err:''}};
 const filaNueva=g=>g==='ent'?{k:++NK,det:'',ef:'',tc:'',tr:'',sinf:false,mot:'',mal:false,ocupada:false}:{k:++NK,det:'',monto:'',recibo:false,mal:false,ocupada:false};
 const filaVacia=(g,f)=>g==='ent'? !(f.det.trim()||f.ef.trim()||f.tc.trim()||f.tr.trim()||f.sinf) : !(f.det.trim()||f.monto.trim()||f.recibo);
+const colMonto=f=>['ef','tc','tr'].find(c=>f[c].trim())||'ef';   // la columna donde se escribió el monto
 function ajustarHoja(){ for(const g of ['ent','sal']){ const h=HOJA[g]; while(h.length<VACIAS||!filaVacia(g,h[h.length-1])) h.push(filaNueva(g)); } }
 const hayBorradores=()=>['ent','sal'].some(g=>HOJA[g].some(f=>!filaVacia(g,f)));
 function limpiarHoja(){ HOJA.ent=[]; HOJA.sal=[]; AVISO.ent={ok:'',err:''}; AVISO.sal={ok:'',err:''}; }
@@ -608,14 +625,17 @@ function htmlMovs(editable){
   if(rapido) ajustarHoja();
   const cls=m=>`hfila mov ${m.anulado?'nulo':''} ${ULTIMO&&ULTIMO.ids.includes(m.id)?'nueva':''}`;
   const anular=m=>!m.anulado&&editable?`<button class="btn link" data-act="flow" data-tipo="anular" data-id="${m.id}">Anular</button>`:'';
-  const pie=(m,hay)=>` <span class="muted por">${hay?'· ':''}${esc(m.por)}</span>`+(m.anulado?` <span class="muted">· anuló ${esc(m.anulado.por)}: ${esc(m.anulado.motivo)}</span>`:'');
+  const anulo=m=>m.anulado?` <span class="muted">· anuló ${esc(m.anulado.por)}: ${esc(m.anulado.motivo)}</span>`:'';
+  const pie=(m,hay)=>` <span class="muted por">${hay?'· ':''}${esc(m.por)}</span>`+(hay?anulo(m):'');
   const nulo=m=>m.anulado?'<span class="tag nulo">Anulado</span> ':'';
   const det=(m,dentro,hay=true)=>`<span class="c-det" title="${esc(hora(m.hora))} · anotó ${esc(m.por)}"><span class="muted num h">${hora(m.hora)}</span>${dentro}${pie(m,hay)}</span>`;   // el title dice quién anotó aunque la casilla sea angosta
   const filaE=m=>{
     const cobro=m.tipo==='cobro', col=cobro?FORMAS.indexOf(m.forma):0;
     const tags=nulo(m)+(cobro?(!m.facturado&&!m.anulado?(m.facturado_despues?'<span class="tag cobro">Facturado después</span> ':'<span class="tag sinf">Sin factura</span> '):''):'<span class="tag aporte">Ingreso</span> ');
     const txt=cobro?esc(m.detalle||''):tituloMov(m), extra=cobro&&!m.facturado&&m.motivo?` <span class="muted">· ${esc(m.motivo.toLowerCase())}</span>`:'';
-    return `<div class="${cls(m)}">${det(m,`${tags}<span class="q">${txt}</span>${extra}`,!!(tags||txt))}${[0,1,2].map(i=>`<span class="n num ${i===col?'m':''}">${i===col?money(m.monto_c):''}</span>`).join('')}<span class="c-x">${anular(m)}</span></div>`;
+    // Un cobro con factura es una sola línea: hora, quién anotó y el monto. Lo demás (sin factura, ingreso, anulado, detalles antiguos) va en una segunda línea.
+    const mas=tags||txt?`<span class="c-mas">${tags}<span class="q">${txt}</span>${extra}${anulo(m)}</span>`:'';
+    return `<div class="${cls(m)}">${det(m,'',false)}${[0,1,2].map(i=>`<span class="n num ${i===col?'m':''}">${i===col?money(m.monto_c):''}</span>`).join('')}<span class="c-x">${anular(m)}</span>${mas}</div>`;
   };
   const filaS=m=>{
     const pago=m.tipo==='pago', tags=nulo(m)+(pago?'':'<span class="tag entrega">Entrega</span> ');
@@ -629,10 +649,9 @@ function htmlMovs(editable){
   const chk=(g,f,i,c,al)=>`<label class="chk"><input type="checkbox" ${at(g,f,i,c)} ${f[c]?'checked':''} aria-label="${al}"></label>`;
   const borrE=(f,i)=>{ const sinf=!todos||f.sinf;
     return `<div class="hfila borr ${f.mal?'mal':''} ${f.ocupada?'ocupada':''}" data-fila="ent" data-k="${f.k}">
-      ${txt('ent',f,i,'det',sinf?'Qué se cobró y a quién':'Detalle','Detalle de la entrada','','maxlength="200"')}
-      ${num('ent',f,i,'ef','Efectivo')}${num('ent',f,i,'tc','Tarjeta')}${num('ent',f,i,'tr','Transferencia')}
+      <span class="c-vac"></span>${num('ent',f,i,'ef','Efectivo')}${num('ent',f,i,'tc','Tarjeta')}${num('ent',f,i,'tr','Transferencia')}
       ${todos?chk('ent',f,i,'sinf','No se hizo la factura'):'<span></span>'}
-      ${sinf?`<select ${at('ent',f,i,'mot')} aria-label="Por qué no hay factura"><option value="">¿Por qué no hay factura?</option>${MOTIVOS.map(o=>`<option ${o===f.mot?'selected':''}>${esc(o)}</option>`).join('')}</select>`:''}
+      ${sinf?`<div class="sf">${txt('ent',f,i,'det','Detalle: qué se cobró y a quién','Detalle: qué se cobró y a quién','','maxlength="200"')}<select ${at('ent',f,i,'mot')} aria-label="Por qué no hay factura"><option value="">¿Por qué no hay factura?</option>${MOTIVOS.map(o=>`<option ${o===f.mot?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`:''}
     </div>`; };
   const borrS=(f,i)=>`<div class="hfila borr ${f.mal?'mal':''} ${f.ocupada?'ocupada':''}" data-fila="sal" data-k="${f.k}">
       ${txt('sal',f,i,'det','Qué se pagó o a quién','Qué se pagó o a quién','','maxlength="200"')}${num('sal',f,i,'monto','Cuánto se pagó')}
@@ -647,8 +666,8 @@ function htmlMovs(editable){
   return `<div class="listas">
     <div class="panel" id="listaEntradas"><div class="fila"><h2>Entradas</h2><b class="num tot">${money(ef+tc+tr+ad)}</b></div>
       ${mini([['Efectivo',ef],['Tarjeta',tc],['Transferencia',tr],...(ad?[['De administración',ad]]:[])])}
-      ${hoja('ent',`<span>Detalle</span><span class="n">Efectivo</span><span class="n">Tarjeta</span><span class="n">Transf.</span><span class="c-x">${rapido&&todos?'Sin fact.':''}</span>`,ent.map(filaE),HOJA.ent.map(borrE),'Todavía no hay entradas.','una entrada')}
-      ${pieHoja('ent','C','Escribe el monto en su columna y aprieta <b>Enter</b> (o pasa a otra fila): se guarda sola y baja a la siguiente.')}</div>
+      ${hoja('ent',`<span>Hora</span><span class="n">Efectivo</span><span class="n">Tarjeta</span><span class="n">Transf.</span><span class="c-x">${rapido&&todos?'Sin fact.':''}</span>`,ent.map(filaE),HOJA.ent.map(borrE),'Todavía no hay entradas.','una entrada')}
+      ${pieHoja('ent','C','Escribe el monto en su columna y aprieta <b>Enter</b> (o pasa a otra fila): se guarda sola y baja a la siguiente.'+(todos?' Si no hay factura, marca <b>Sin fact.</b> y escribe el detalle.':''))}</div>
     <div class="panel" id="listaSalidas"><div class="fila"><h2>Salidas</h2><b class="num tot">${money(pg+en)}</b></div>
       ${mini([['Pagos',pg],['Entregas a administración',en]])}
       ${hoja('sal',`<span>Detalle</span><span class="n">Monto</span><span class="c-r">Recibo</span><span class="c-x"></span>`,sal.map(filaS),HOJA.sal.map(borrS),'Todavía no hay salidas.','una salida')}
@@ -775,11 +794,11 @@ function leerFila(g,f){
   const sinf=E.modo!=='todos'||f.sinf, ms=[];
   for(const [c,forma] of [['ef','Efectivo'],['tc','Tarjeta'],['tr','Transferencia']]){
     if(!f[c].trim()) continue; const m=cents(f[c]); if(!(m>0)) return {falta:`Revisa el monto en ${forma}: ${mal}`,c};
-    ms.push({c,txt:`${money(m)} en ${forma.toLowerCase()}`,datos:{tipo:'cobro',monto_c:m,forma,facturado:!sinf,motivo:sinf?f.mot:null,detalle:det}});
+    ms.push({c,txt:`${money(m)} en ${forma.toLowerCase()}`,datos:{tipo:'cobro',monto_c:m,forma,facturado:!sinf,motivo:sinf?f.mot:null,detalle:sinf?det:''}});
   }
   if(!ms.length) return {falta:'Escribe el monto en Efectivo, Tarjeta o Transferencia.',c:'ef'};
-  if(sinf&&!f.mot) return {falta:'Elige por qué no hay factura.',c:'mot'};
   if(sinf&&!det) return {falta:'Escribe en Detalle qué se cobró y a quién.',c:'det'};
+  if(sinf&&!f.mot) return {falta:'Elige por qué no hay factura.',c:'mot'};
   return {movs:ms,sinf};
 }
 // Guarda una fila. "callado" = se salió de la fila sin Enter: si le falta algo no mueve el cursor, solo la marca.
@@ -941,10 +960,10 @@ document.addEventListener('keydown',ev=>{
     if(ev.key==='Enter'){ ev.preventDefault();
       if(filaVacia(g,f)){ if(h[i+1]) enfocar(g,h[i+1].k,d.c); return; }
       if(leerFila(g,f).falta){ guardarFila(g,k); return; }
-      ajustarHoja(); const sig=h[i+1], c=g==='sal'?'det':(d.c==='mot'||d.c==='sinf'?'ef':d.c);   // entradas: baja en la misma columna, como en Excel; salidas: vuelve a Detalle
+      ajustarHoja(); const sig=h[i+1], c=g==='sal'?'det':(['ef','tc','tr'].includes(d.c)?d.c:colMonto(f));   // entradas: baja en la misma columna, como en Excel; salidas: vuelve a Detalle
       if(!celda(g,sig.k,c)) pintar();
       enfocar(g,sig.k,c); guardarFila(g,k); return; }
-    if((ev.key==='ArrowDown'||ev.key==='ArrowUp')&&ev.target.tagName==='INPUT'){ const o=h[i+(ev.key==='ArrowDown'?1:-1)]; if(o){ ev.preventDefault(); enfocar(g,o.k,d.c); } return; }
+    if((ev.key==='ArrowDown'||ev.key==='ArrowUp')&&ev.target.tagName==='INPUT'){ const o=h[i+(ev.key==='ArrowDown'?1:-1)]; if(o){ ev.preventDefault(); enfocar(g,o.k,celda(g,o.k,d.c)?d.c:colMonto(f)); } return; }
     if(ev.key==='Escape'){ ev.preventDefault(); Object.assign(f,filaNueva(g),{k:f.k}); NK--; AVISO[g]={ok:'',err:''}; pintar(); return; }
     return;
   }
@@ -955,9 +974,15 @@ document.addEventListener('input',ev=>{
   if(!d.g) return;
   const g=d.g, h=HOJA[g], f=h.find(x=>x.k===Number(d.k)); if(!f) return;
   f[d.c]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;
-  if(f.mal){ f.mal=false; const fila=ev.target.closest('.borr'); if(fila) fila.classList.remove('mal'); }
-  if(d.c==='sinf'){ if(!f.sinf) f.mot=''; pintar(); if(f.sinf) enfocar(g,f.k,'mot'); return; }
+  if(f.mal){ f.mal=false; const fila=ev.target.closest('.borr'); if(fila) fila.classList.remove('mal');
+    if(!h.some(x=>x.mal)){ AVISO[g].err=''; const e=$(g==='ent'?'#q-errC':'#q-errP'); if(e) e.textContent=''; } }   // el aviso es de esa fila: se va con ella
+  if(d.c==='sinf'){ if(!f.sinf){ f.mot=''; f.det=''; } pintar(); enfocar(g,f.k,f.sinf?'det':colMonto(f)); return; }
   if(!filaVacia(g,h[h.length-1])){ ajustarHoja(); pintar(); }   // siempre queda una fila vacía al final
+});
+// En Entradas, tocar la casilla "Sin fact." (o su borde) no es salir de la fila: sin esto, el cobro se guardaría como facturado antes de marcarla.
+document.addEventListener('mousedown',ev=>{
+  const t=ev.target, fila=t.closest&&t.closest('[data-fila="ent"]');
+  if(fila&&fila.contains(document.activeElement)&&!t.matches('input[type=text],select,option')) ev.preventDefault();
 });
 // Al salir de una fila (clic o Tab a otra parte), si está completa se guarda sola.
 document.addEventListener('focusout',ev=>{
