@@ -280,7 +280,7 @@ function pintar(){
   $('#vista').innerHTML=h;
   document.querySelectorAll('.filas').forEach(x=>{const a=sc[pid(x)]; if(!a||a.fin||IRFIN===pid(x)) x.scrollTop=x.scrollHeight; else x.scrollTop=a.top;}); IRFIN=null;
   if(fo){ const el=celda(fo.g,fo.k,fo.c); if(el&&!el.disabled){ el.focus({preventScroll:true}); if(fo.s!=null) try{el.setSelectionRange(fo.s,fo.e);}catch(_){} } }
-  if(flow&&flow.paso==='conteo') recalc();
+  if(flow&&(flow.paso==='conteo'||flow.paso==='cierre')) recalc();
   const f=$('#vista [data-foco]'); if(f) f.focus();
 }
 
