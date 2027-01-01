@@ -1054,6 +1054,7 @@ setInterval(()=>{ if(!flow&&vista==='caja'&&!document.hidden&&!escribiendo()) re
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!flow&&vista==='caja'&&!escribiendo()) refrescar(); });
 // Solo en esta demostración: con #anotar en la dirección se entra directo a anotar.
 if(location.hash==='#anotar') setTimeout(()=>{ TURNO={p:persona(2),pin:'12'}; pintar(); alEntrar(); },400);
+if(location.hash==='#admin') setTimeout(async()=>{ vista='admin'; ADM={p:persona(5),pin:'1234',data:null}; await cargarAdmin(); },400);
 </script>
 </body>
 </html>
