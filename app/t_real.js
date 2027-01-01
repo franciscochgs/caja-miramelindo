@@ -208,6 +208,7 @@ const fs = require('fs');
     ok('corregir: el botón sale solo en el día cerrado', await p.locator('[data-act=revisar]').count() === 1 && await p.locator('.dia').nth(0).locator('[data-act=revisar]').count() === 0);
     await p.click('[data-act=revisar]'); await p.waitForSelector('[data-act=okCorregir]'); let C = await T();
     ok('corregir: con cobros sueltos de la misma forma no propone agregar a ciegas', await p.locator('[data-sug]').count() === 1 && /Agregar \$35\.00 por efectivo/.test(C) && /Lo que no coincide/.test(C) && !/Agregar \$50\.00/.test(C), C);
+    ok('corregir: si no sobra en ninguna otra forma de pago, no avisa', await p.locator('#ojo-doble').count() === 0);
     await p.click('[data-sug="0"]'); C = await T(); ok('corregir: si toca efectivo, avisa cómo cambia la diferencia del cajón', /la diferencia del cajón pasa de \$0\.00 a −\$35\.00\. El conteo del cierre sigue igual/.test(C), C);
     await p.click('[data-sug="0"]'); ok('corregir: al desmarcar se va el aviso y no se puede aprobar', !/diferencia del cajón/.test(await T()) && await p.locator('[data-act=okCorregir]').isDisabled());
     const n0 = await p.locator('[data-act=ctAgregar]').count(); await p.locator('[data-act=ctAgregar]').first().click(); C = await T();
