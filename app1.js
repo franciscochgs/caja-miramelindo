@@ -5,7 +5,7 @@
    Sin configuración de servidor, funciona en modo demostración.
    ============================================================ */
 const CFG = window.CAJA_CONFIG || null;
-const TZ='America/Guayaquil', TOL_EF=200, TOL_TC=100;
+const TZ='America/Guayaquil', TOL_EF=200, TOL_TC=100, TOL_TR=100;
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>(c<0?'−':'')+'$'+(Math.abs(c)/100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
@@ -48,13 +48,14 @@ function remoto(){
     facturado:(p,pin,id,nota)=>rpc('caja_facturado',{p_persona:p,p_pin:pin,p_mov:id,p_nota:nota||''}),
     cerrar:(p,pin,den,lote,retiro,recibe)=>rpc('caja_cerrar',{p_persona:p,p_pin:pin,p_den:den,p_lote_c:lote,p_retiro_c:retiro,p_recibe:recibe??null}),
     admin:(p,pin,desde,hasta)=>rpc('caja_admin',{p_persona:p,p_pin:pin,p_desde:desde,p_hasta:hasta}),
+    contifico:(p,pin,desde,hasta)=>rpc('caja_contifico',{p_persona:p,p_pin:pin,p_desde:desde,p_hasta:hasta}),
     guardarLlave:v=>{try{localStorage.setItem('caja-llave',v);return true}catch(e){return false}}
   };
 }
 
 /* ---------- modo demostración: las mismas reglas, con datos de ejemplo en este navegador ---------- */
 function demo(){
-  const KEY='caja-demo-v2', pinDe=x=>x.rol==='admin'?'1234':'12';
+  const KEY='caja-demo-v3', pinDe=x=>x.rol==='admin'?'1234':'12';
   const PERS=[{id:1,nombre:'Manuel',rol:'cajero',recibe:true},{id:2,nombre:'Israel',rol:'cajero',recibe:false},{id:3,nombre:'Anselmo',rol:'cajero',recibe:false},{id:4,nombre:'Juan',rol:'cajero',recibe:true},{id:5,nombre:'Francisco',rol:'admin',recibe:true},{id:6,nombre:'Mariana',rol:'cajero',recibe:false},{id:7,nombre:'María',rol:'cajero',recibe:false},{id:8,nombre:'Carla',rol:'cajero',recibe:false},{id:9,nombre:'Karina',rol:'cajero',recibe:false},{id:10,nombre:'Patricia',rol:'cajero',recibe:true}];
   const nom=id=>(PERS.find(p=>p.id===id)||{}).nombre;
   let S;
@@ -76,7 +77,11 @@ function demo(){
       {id:8,jid:1,tipo:'pago',concepto:'Gas',detalle:'',monto_c:1200,por:'Manuel',hora:aLas(a,9,30),recibo:true},
       {id:9,jid:1,tipo:'pago',concepto:'Colas y bebidas',detalle:'',monto_c:1900,por:'Israel',hora:aLas(a,11,15),recibo:true},
       {id:10,jid:1,tipo:'entrega',recibe:'Manuel',monto_c:19000,por:'Manuel',hora:aLas(a,18,41),al_cierre:true,detalle:''});
-    S.contifico[a]={ef:16350,tc:19256,tr:0};
+    // Contífico se carga a las 4:30 de la madrugada siguiente. El de ayer trae una transferencia que nadie anotó.
+    S.contifico[a]={contifico:{ef:16350,tc:19256,tr:5500},cargado_at:aLas(h,4,30),
+      areas:{Hospedaje:{caja_c:12256,otras_c:0},Restaurante:{caja_c:21850,otras_c:12000},Spa:{caja_c:4500,otras_c:0},Tienda:{caja_c:2500,otras_c:0}}};
+    S.contifico[h]={contifico:{ef:18500,tc:4800,tr:7700},cargado_at:aLas(masDias(h,1),4,30),
+      areas:{Hospedaje:{caja_c:12000,otras_c:0},Restaurante:{caja_c:14200,otras_c:0},Spa:{caja_c:4800,otras_c:0}}};
     S.jornadas.push({id:2,fecha:h,quedo_antes_c:1900,abierta_por:'Israel',abierta_at:aLas(h,7,12),apertura_c:1900,cerrada_at:null});
     S.movs.push(
       c(11,2,h,8,45,'Efectivo',true,6500,'Israel'), c(12,2,h,10,30,'Tarjeta',true,4800,'Israel'), c(13,2,h,13,10,'Efectivo',true,12000,'Anselmo'),
@@ -165,13 +170,18 @@ function demo(){
             n_s:v.filter(m=>m.tipo==='cobro'&&!m.facturado).length,n_cobros:v.filter(m=>m.tipo==='cobro').length,
             pagos:s(v,m=>m.tipo==='pago'),pagos_sin_recibo:v.filter(m=>m.tipo==='pago'&&!m.recibo).length,aportes:s(v,m=>m.tipo==='aporte'),
             ent_dia:s(v,m=>m.tipo==='entrega'&&!m.al_cierre),ent_cierre:s(v,m=>m.tipo==='entrega'&&m.al_cierre)},
-          anulados:S.movs.filter(m=>m.jid===j.id&&m.anulado).length,contifico:S.contifico[j.fecha]||null,
+          anulados:S.movs.filter(m=>m.jid===j.id&&m.anulado).length,contifico:(S.contifico[j.fecha]||{}).contifico||null,
           pend:{n:v.filter(sinFacturar).length,c:s(v,sinFacturar)},
           reg:Object.fromEntries([['ef','Efectivo'],['tc','Tarjeta'],['tr','Transferencia']].map(([k,f])=>[k,s(S.movs,m=>!m.anulado&&m.fact_desp&&m.fact_desp.fecha===j.fecha&&m.forma===f)]))};}).sort((a,b)=>a.fecha<b.fecha?1:-1);
       const ids=new Set(js.map(j=>j.id));
       const sin=pendientes().reverse();
       const ent={}; S.movs.filter(m=>ids.has(m.jid)&&(m.tipo==='entrega'||m.tipo==='aporte')&&!m.anulado).forEach(m=>{ const e=ent[m.recibe]||(ent[m.recibe]={monto_c:0,puso_c:0}); e[m.tipo==='entrega'?'monto_c':'puso_c']+=m.monto_c; });
       return {ok:true,hoy:hoy(),modo:'todos',dias,sin_factura:sin,entregas:Object.keys(ent).sort().map(k=>({recibe:k,...ent[k]}))};
+    },
+    async contifico(p,pin,desde,hasta){
+      const e=auth(p,pin,true); if(e) return e; const t=ahora().toISOString();
+      return {ok:true,dias:Object.keys(S.contifico).filter(f=>f>=desde&&f<=hasta).sort().reverse().map(f=>{ const c=S.contifico[f];
+        return {fecha:f,cargado_at:c.cargado_at<t?c.cargado_at:t,contifico:c.contifico,areas:c.areas,sin_clasificar:[],mixto_c:0,por_cobrar_c:0,sin_autorizar_c:0}; })};
     },
     demoReset(){ semilla(); guardar(); },
     demoDia(){ S.offset=(S.offset||0)+1; guardar(); }

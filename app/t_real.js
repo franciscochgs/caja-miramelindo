@@ -7,6 +7,18 @@ const fs = require('fs');
 (async () => {
   const db = new PGlite();
   await db.exec(fs.readFileSync('../db/caja_schema.sql', 'utf8'));
+  // Tablas y funciones de Contífico: el archivo 01_contifico.sql no está en este repositorio; se indica dónde está.
+  if (!process.env.CONTIFICO_SQL) { console.error('Falta CONTIFICO_SQL=ruta de 01_contifico.sql'); process.exit(2); }
+  await db.exec(fs.readFileSync(process.env.CONTIFICO_SQL, 'utf8'));
+  // Carga facturas inventadas de un día, como lo hace la función del servidor. "cuando": el momento de la carga.
+  const contifico = async (fecha, docs, cuando) => {
+    const ds = docs.map((d, i) => ({ tipo: d.tipo || 'FAC', numero: (d.pos === false ? '001-020-' : '001-002-') + fecha + '-' + i, fecha, hora: d.hora || '12:00', anulado: false, pos: d.pos !== false, saldo_c: 0,
+      total_c: d.lineas.reduce((a, l) => a + l[2], 0), lineas: d.lineas.map(([categoria, producto, total_c]) => ({ categoria, producto, total_c })), cobros: (d.cobros || []).map(([forma, monto_c]) => ({ fecha, forma, monto_c })) }));
+    const g = (await q1(`select public.caja_contifico_api($1, $2, $2) r`, [JSON.stringify(ds), fecha])).r; if (!g.ok) throw new Error(JSON.stringify(g));
+    if (cuando) await db.query(`update caja.contifico_dia set cargado_at = ($1::date + $2::interval) at time zone 'America/Guayaquil' where fecha = $1`, [fecha, cuando]);
+  };
+  const fechaJ = async orden => (await q1(`select fecha::text f from caja.jornadas order by fecha ${orden} limit 1`)).f;
+  const dia = async i => (await p.locator('.dia').nth(i).innerText()).replace(/\s+/g, ' ');
   const q1 = async (sql, a) => (await db.query(sql, a)).rows[0];
   const atrasar = () => db.exec(`alter table caja.jornadas disable trigger jornadas_guard; update caja.jornadas set fecha = fecha - 1; alter table caja.jornadas enable trigger jornadas_guard;`);
 
@@ -169,11 +181,18 @@ const fs = require('fs');
   // 8. día siguiente: abre con otra cantidad; administración lo ve
   await atrasar(); await p.reload(); await p.waitForSelector('[data-tipo=abrir]');
   await p.click('[data-tipo=abrir]'); await pin('Israel', '11'); await p.waitForSelector('#den-100'); await p.fill('#den-100', '4'); await p.click('[data-act=okConteo]'); await listo(); await p.click('[data-act=fin]');
-  await db.exec(`insert into caja.contifico_dia (fecha, efectivo_c, tarjeta_c, transfer_c, n_cobros) select min(fecha), 5500, 0, 0, 2 from caja.jornadas`);
+  await contifico(await fechaJ('asc'), [
+    { lineas: [['05_PLATOS', 'Trucha', 3500]], cobros: [['Efectivo', 3500]] }, { lineas: [['01_HOSPEDAJE', 'Habitación doble', 2000]], cobros: [['Efectivo', 2000]] },
+    { lineas: [['15_SPA', 'Masaje', 4000], ['16_TIENDA', 'Chocolate', 1000]], cobros: [['Transferencia', 5000]] },
+    { pos: false, lineas: [['AGENCIAS', 'Habitación grupo', 9000], ['AGENCIAS', 'Cena grupo', 6000]], cobros: [] }, { pos: false, lineas: [['ECUAGESA', 'Almuerzos', 77700]], cobros: [] },
+    { lineas: [['15_SPA', 'Masaje', 4100]], tipo: 'NC' }], '1 day 4 hours 30 minutes');
+  await contifico(await fechaJ('desc'), [{ lineas: [['15_SPA', 'Masaje', 31313]], cobros: [['Tarjeta', 31313]] }]);   // la de hoy, con la caja abierta
   await p.click('#tab-admin'); await p.click('[data-act=admEntrar]'); await teclas('9090'); await p.waitForSelector('ul.at');
   const A = await T();
   ok('admin: faltó $1 al abrir', /al abrir había \$4.00 y el día anterior quedaron \$5.00 \(faltan \$1.00\)/.test(A), A.slice(0, 400));
   ok('admin: Contífico tiene $35 en efectivo que nadie anotó', /Contífico tiene \$35.00 facturados en efectivo que no se anotaron/.test(A));
+  ok('admin: áreas, con agencias aparte, la nota de crédito restada y el cliente aparte fuera de la suma', /Hospedaje \$20\.00 \$90\.00 Restaurante \$35\.00 \$60\.00 Spa −\$1\.00 \$0\.00 Tienda \$10\.00 \$0\.00 Total \$64\.00 \$150\.00/.test(await dia(1)) && !/777/.test(A), await dia(1));
+  ok('admin: la caja abierta no muestra ninguna cifra de Contífico', /Aparece cuando la caja de este día esté cerrada/.test(await dia(0)) && !/313\.13/.test(A) && !/313\.13/.test(await p.evaluate(() => document.documentElement.outerHTML)));
   ok('admin: cobro sin factura pendiente', /1 cobro\(s\) sin factura por \$82.72/.test(A) && /Almuerzo, familia francesa/.test(A));
   ok('admin: pago sin recibo y anulación', /1 pago\(s\) sin recibo/.test(A) && /1 movimiento\(s\) anulado/.test(A));
   ok('admin: el efectivo anotado cuadra con lo contado (sin alerta de efectivo)', !/en efectivo frente a lo anotado/.test(A));
@@ -213,10 +232,22 @@ const fs = require('fs');
   await p.click('[data-tipo=abrir]'); await pin('Israel', '11'); await p.waitForSelector('#den-100'); await p.fill('#den-100', '4'); await p.click('[data-act=okConteo]'); await listo(); await p.click('[data-act=fin]');
   await cobro('123.50', 'Tarjeta');
   // Contífico tiene la factura única de hoy: 846.56 + 123.50, todo con tarjeta
-  await db.exec(`insert into caja.contifico_dia (fecha, efectivo_c, tarjeta_c, transfer_c, n_cobros) values (caja._hoy(), 0, 97006, 0, 1)`);
+  await contifico(await fechaJ('desc'), [{ lineas: [['01_HOSPEDAJE', 'Habitación', 84656], ['05_PLATOS', 'Cena', 12350]], cobros: [['Tarjeta', 97006]] }]);
   const entrarAdmin = async () => { await p.click('#tab-admin'); await p.click('[data-act=admEntrar]'); await teclas('9090'); await p.waitForSelector('ul.at'); return T(); };
   let A2 = await entrarAdmin();
-  ok('si nadie marca la factura, administración ve los $846.56 como facturados y no anotados', /Contífico tiene \$846\.56 facturados con tarjeta que no se anotaron/.test(A2));
+  ok('con la caja abierta, administración no ve la diferencia con Contífico', !/Contífico tiene \$846\.56/.test(A2) && !/970\.06/.test(A2) && /Aparece cuando la caja de este día esté cerrada/.test(await dia(0)));
+  ok('el servidor sí la tenía: la pantalla la retiene', (await q1(`select tarjeta_c from caja.contifico_dia where fecha = caja._hoy()`)).tarjeta_c === 97006);
+  // se cierra: esa misma noche todavía no hay comparación; sale con la carga de la madrugada
+  await p.click('#tab-caja'); await p.waitForSelector('[data-tipo=cerrar]');
+  ok('la pantalla del cajero no trae nada de la comparación', !/970\.06|Comparación con Contífico|falta anotar/.test(await T()));
+  await p.click('[data-tipo=cerrar]'); await pin('Israel', '11'); await p.waitForSelector('#den-100'); ok('ni mientras cuenta', !/Contífico/.test((await T()).split('Pendientes de facturar')[0]));
+  await p.fill('#den-100', '4'); await p.click('[data-act=okConteo]');
+  await p.fill('#f-lote', '123.50'); await p.click('[data-act=okLote]'); await p.click('[data-act=okRetiro]'); ok('ni en el resumen del cierre', !/Contífico|970\.06/.test(await T())); await p.click('[data-act=okCerrar]'); await cerrado(); ok('ni al terminar', !/Contífico|970\.06/.test(await T())); await p.click('[data-act=fin]');
+  A2 = await entrarAdmin();
+  ok('recién cerrada: avisa cuándo llega, sin adelantar diferencias', /Los datos llegan a las 4:30 de la madrugada/.test(await dia(0)) && !/Contífico tiene \$846\.56/.test(A2), await dia(0));
+  const cargado = c => db.query(`update caja.contifico_dia set cargado_at = (fecha + $1::interval) at time zone 'America/Guayaquil' where fecha = caja._hoy()`, [c]);
+  await cargado('1 day 4 hours 30 minutes'); await p.click('[data-act=admRecargar]'); await p.waitForFunction(() => document.querySelector('.dia table')); A2 = await T();
+  ok('si nadie marca la factura, administración ve los $846.56 como facturados y no anotados', /Contífico tiene \$846\.56 facturados con tarjeta que no se anotaron/.test(A2) && /Tarjeta \$123\.50 \$970\.06 −\$846\.56 falta anotar/.test(await dia(0)), await dia(0));
   await p.click('#tab-caja'); await p.waitForSelector('#pendientes');
   await p.locator('#pendientes .mov:has-text("Hospedaje familia") [data-tipo=facturado]').click(); await pin('Israel', '11'); await p.fill('#f-detalle', '001-002-6500'); await p.click('[data-act=okFacturado]'); await listo(); await p.click('[data-act=fin]');
   r = (await db.query(`select f.nota, f.fecha = caja._hoy() hoy, m.monto_c from caja.facturaciones f join caja.movimientos m on m.id = f.mov_id`)).rows;
@@ -226,7 +257,16 @@ const fs = require('fs');
   ok('y administración ya no ve diferencia con Contífico por ese cobro', !/846\.56/.test(A2.split('Entregado a administración')[0]), A2.slice(0, 500));
   await p.screenshot({ path: 's5.png', fullPage: true });
 
-  ok('la app nunca tocó las tablas: solo llamó funciones caja_*', llamadas.every(f => /^caja_(estado|crear_llave|verificar|crear_pin|abrir|mov|anular|facturado|cerrar|admin)$/.test(f)), [...new Set(llamadas)]);
+  ok('la tabla queda en cero y da lo mismo que calcula el servidor', /Tarjeta \$970\.06 \$970\.06 \$0\.00 cuadra/.test(await dia(0)), await dia(0));
+  r = await p.evaluate(async () => (await fetch('/rest/v1/rpc/caja_contifico', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'anon-key' }, body: JSON.stringify({ p_llave: localStorage.getItem('caja-llave'), p_persona: 2, p_pin: '11', p_desde: '2026-12-01', p_hasta: '2026-12-31' }) })).json());
+  ok('un cajero no obtiene lo de Contífico aunque llame directo al servidor', r.ok === false && r.codigo === 'rol', r);
+  await db.exec(`alter function public.caja_contifico(text, integer, text, date, date) rename to caja_contifico_no`);
+  await p.click('[data-act=admRecargar]'); await p.waitForFunction(() => /No se pudo leer/.test(document.querySelector('#vista').innerText)); A2 = await T();
+  ok('si Contífico falla, el resto de Administración sigue', /Entregado a administración/.test(A2) && /Contado al cierre/.test(A2) && await p.locator('.dia table').count() === 0);
+  await db.exec(`alter function public.caja_contifico_no(text, integer, text, date, date) rename to caja_contifico`);
+  await p.click('#tab-caja');
+
+  ok('la app nunca tocó las tablas: solo llamó funciones caja_*', llamadas.every(f => /^caja_(estado|crear_llave|verificar|crear_pin|abrir|mov|anular|facturado|cerrar|admin|contifico)$/.test(f)), [...new Set(llamadas)]);
   console.log(errs.length ? errs.join('\n') : 'sin errores de consola'); console.log(`${n - bad} de ${n} pasan`);
   await b.close(); process.exit(bad || errs.length ? 1 : 0);
 })().catch(e => { console.error('ERROR', e); process.exit(2); });

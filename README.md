@@ -25,7 +25,7 @@ Caja diaria del Hotel Spa Miramelindo. Se usa en **https://caja.miramelindo.com*
    - `cd db && node test_db.js`
    - `cd app && node t_demo.js && node t_real.js`
 3. `sh deploy/publicar.sh` para armar los archivos de publicación.
-4. Probar esos mismos archivos: `cd deploy && python3 build.py https://caja.test anon-key dist-test && cd ../app && DIST=../deploy/dist-test node t_real.js`
+4. Probar esos mismos archivos: `cd deploy && python3 build.py https://caja.test anon-key dist-test && cd ../app && DIST=../deploy/dist-test node t_real.js`. `t_real.js` necesita además `CONTIFICO_SQL=ruta de 01_contifico.sql` (las tablas de Contífico se guardan fuera de este repositorio).
 5. Subir a `main`.
 6. Comprobar que lo publicado es lo armado: las huellas SHA-1 que imprime `publicar.sh` tienen que ser las mismas de `/`, `/app1.js` y `/app2.js` en caja.miramelindo.com.
 
@@ -45,5 +45,6 @@ Caja diaria del Hotel Spa Miramelindo. Se usa en **https://caja.miramelindo.com*
 - La clave del local y los PIN no se guardan en claro. La clave del local se crea desde la app la primera vez.
 - Hay cuatro movimientos: `cobro` (venta que entra), `pago` (sale del cajón para pagar algo), `entrega` (sale para administración) y `aporte` (plata que administración mete al cajón: sencillo, cambio, respaldo). El aporte se muestra como "Ingreso", va en la lista de Entradas, suma a lo que debería haber en el cajón y no cuenta como venta ni se compara con Contífico. En Administración, cada persona sale en neto: lo que recibió menos lo que puso.
 - Quién puede recibir entregas o poner ingresos lo decide `caja.personas.recibe_entregas`.
+- Administración compara cada día con Contífico (`caja_contifico`): ventas por área y efectivo, tarjeta y transferencia contra lo anotado. Regla del dueño: primero anota y cuenta a mano quien cierra, y después se compara. Por eso la pantalla de caja nunca muestra nada de Contífico, y en Administración un día solo se compara con la caja cerrada y el día completo (`unirContifico` en `app/index.html`). Los datos se cargan solos a las 4:30 de la madrugada.
 - Cambios de base de datos: se editan en `db/caja_schema.sql`, se prueban con `db/test_db.js` y se aplican a Supabase como una migración aparte. Después se compara el md5 de `prosrc` de las 21 funciones contra el archivo.
 - Las listas de Entradas y Salidas son una hoja, como la de Excel que usaba el equipo: arriba lo guardado, debajo filas vacías. En Entradas cada forma de pago es una columna (Efectivo, Tarjeta, Transf.) y un cobro con factura no lleva detalle: de qué fue (hospedaje, restaurante, spa) lo dice la factura en Contífico. El detalle y el motivo salen solo al marcar "Sin fact.", y si se desmarca se borran. Se escribe el monto y Enter guarda la fila y baja en la misma columna. Salir de una fila completa también la guarda. Lo que se está escribiendo vive en `HOJA` (no en la pantalla), las filas se envían de una en una y en orden (`COLA`), y no se puede cerrar la caja con filas a medias. En Salidas el recibo es una casilla: sin marcar queda "sin recibo".

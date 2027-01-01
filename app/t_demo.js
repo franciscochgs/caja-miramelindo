@@ -126,6 +126,13 @@ const { chromium } = require('playwright'); const fs=require('fs');
   ok('admin: quien puso plata sale en neto (recibió menos puso)', /Juan · recibió \$0\.00 · puso \$10\.00 −\$10\.00/.test(A) && /Puso administración \$10\.00/.test(A), A.slice(A.indexOf('Entregado'),A.indexOf('Entregado')+300));
   ok('admin: gestión de PIN', /PIN de cada persona/.test(A) && await p.locator('[data-act=pinEdit]').count()===10);
   await p.screenshot({path:'s2.png',fullPage:true});
+  // Contífico: solo de días cerrados y con el día completo
+  const dia=i=>p.locator('.dia').nth(i).innerText().then(t=>t.replace(/\s+/g,' '));
+  ok('contífico: el día abierto no muestra nada', /Aparece cuando la caja de este día esté cerrada/.test(await dia(0)) && await p.locator('.dia').nth(0).locator('table').count()===0);
+  ok('contífico: el día ya cerrado y cargado se compara', await p.locator('.dia').nth(1).locator('table').count()===2, await dia(1));
+  ok('contífico: lo que falta anotar se ve por forma de pago', /Transf\. \$0\.00 \$55\.00 −\$55\.00 falta anotar/.test(await dia(2)) && /Efectivo \$163\.50 \$163\.50 \$0\.00 cuadra/.test(await dia(2)), await dia(2));
+  ok('contífico: avisa arriba la transferencia sin anotar', /Contífico tiene \$55\.00 facturados por transferencia que no se anotaron/.test(A));
+  ok('contífico: áreas y agencias aparte, con su total', /Hospedaje \$122\.56 \$0\.00 Restaurante \$218\.50 \$120\.00 Spa \$45\.00 \$0\.00 Tienda \$25\.00 \$0\.00 Total \$411\.06 \$120\.00/.test(await dia(2)), await dia(2));
   await p.click('#tab-caja'); await p.click('#tab-admin'); ok('al salir de administración vuelve a pedir PIN', /Entra con tu PIN/.test(await T()));
   // jornada sin cerrar
   await p.click('#tab-caja'); await p.click('[data-act=demoDia]'); await p.waitForSelector('.pill.late'); ok('atrasada', /no se cerró/.test(await T()));

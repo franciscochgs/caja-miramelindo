@@ -320,8 +320,22 @@ async function cargarAdmin(){
   if(!ADM) return;
   const r=await API.admin(ADM.p.id,ADM.pin,masDias(E.hoy,-13),E.hoy);
   if(!ADM) return;
-  if(r.ok){ ADM.data=r; ADM.err=''; } else { ADM.err=r.error; }
-  pintar();
+  if(!r.ok){ ADM.err=r.error; pintar(); return; }
+  const c=await API.contifico(ADM.p.id,ADM.pin,masDias(E.hoy,-13),E.hoy);
+  if(!ADM) return;
+  unirContifico(r.dias,c); ADM.data=r; ADM.err=''; pintar();
+}
+// Primero cuenta y anota a mano quien cierra; la comparación viene después. Por eso lo de Contífico de un día no se usa
+// para nada (ni cifras, ni diferencias, ni avisos) mientras su caja siga abierta, ni antes de que el día esté completo:
+// el día termina a las 4 a. m. y se carga a las 4:30. Aquí es el único lugar donde entra a la pantalla.
+const finDia=f=>new Date(masDias(f,1)+'T09:00:00Z').getTime();   // 4 a. m. de Ecuador
+function unirContifico(dias,c){
+  const por=c&&c.ok?Object.fromEntries(c.dias.map(x=>[x.fecha,x])):{};
+  for(const d of dias){
+    const x=por[d.fecha], lista=d.cerrada&&x&&new Date(x.cargado_at).getTime()>=finDia(d.fecha);
+    d.ctf=lista?x:null; d.contifico=lista?x.contifico:null;
+    d.ctfFalta=lista?'':!d.cerrada?'abierta':!(c&&c.ok)?'error':Date.now()>finDia(d.fecha)+2*3600e3?'atrasada':'espera';
+  }
 }
 // Las diferencias de cada día. Todo en centavos; null significa "todavía no se puede saber".
 function cuentas(d,modo){
@@ -333,8 +347,9 @@ function cuentas(d,modo){
   const efVsCont=todos&&c? c.ef-a.ef_f-reg.ef : null;                       // facturado en Contífico que no se anotó (+) o anotado de más (−)
   const tcVsLote=todos&&d.cerrada&&d.lote_c!=null? d.lote_c-tcAnot : null;   // lote contra lo anotado
   const tcVsCont=todos&&c? c.tc-a.tc_f-reg.tc : null;                       // lo mismo que efVsCont, con tarjeta
+  const trVsCont=todos&&c? c.tr-a.tr_f-reg.tr : null;                       // y con transferencia
   const tcSinExp=d.cerrada&&d.lote_c!=null&&c? d.lote_c-(c.tc-reg.tc)-a.tc_s : null;  // lote sin factura ni explicación
-  return {efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,tcVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre,aportes:apo};
+  return {efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,tcVsCont,trVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre,aportes:apo};
 }
 function alertas(d,x,hoy){
   const f=diaCorto(d.fecha), at=[], ab=Math.abs;
@@ -346,11 +361,35 @@ function alertas(d,x,hoy){
   if(x.efVsCont!=null&&ab(x.efVsCont)>TOL_EF) at.push(x.efVsCont>0?`${f}: Contífico tiene ${money(x.efVsCont)} facturados en efectivo que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.efVsCont)} en efectivo "con factura" que Contífico no tiene.`);
   if(x.tcVsLote!=null&&ab(x.tcVsLote)>TOL_TC) at.push(x.tcVsLote>0?`${f}: el lote Datafast tiene ${money(x.tcVsLote)} más que los cobros con tarjeta anotados.`:`${f}: se anotaron ${money(-x.tcVsLote)} con tarjeta que no están en el lote Datafast.`);
   if(x.tcVsCont!=null&&ab(x.tcVsCont)>TOL_TC) at.push(x.tcVsCont>0?`${f}: Contífico tiene ${money(x.tcVsCont)} facturados con tarjeta que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.tcVsCont)} con tarjeta "con factura" que Contífico no tiene.`);
+  if(x.trVsCont!=null&&ab(x.trVsCont)>TOL_TR) at.push(x.trVsCont>0?`${f}: Contífico tiene ${money(x.trVsCont)} facturados por transferencia que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.trVsCont)} por transferencia "con factura" que Contífico no tiene.`);
+  if(d.ctfFalta==='atrasada') at.push(`${f}: no se cargaron los datos de Contífico.`);
   if(!x.todos&&x.tcSinExp!=null&&x.tcSinExp>TOL_TC) at.push(`${f}: el lote Datafast tiene ${money(x.tcSinExp)} sin factura ni explicación.`);
   if(x.pend.n) at.push(`${f}: ${x.pend.n} cobro(s) sin factura por ${money(x.pend.c)}. Hay que facturarlos.`);
   if(d.ag.pagos_sin_recibo) at.push(`${f}: ${d.ag.pagos_sin_recibo} pago(s) sin recibo.`);
   if(d.anulados) at.push(`${f}: ${d.anulados} movimiento(s) anulado(s).`);
   return at;
+}
+// Ventas por área y caja contra Contífico, solo de días cerrados (ver unirContifico).
+function htmlContifico(d,x){
+  const caja='<div class="cmp"><h4>Comparación con Contífico</h4>';
+  if(!d.ctf) return caja+`<p class="muted small">${{abierta:'Aparece cuando la caja de este día esté cerrada.',error:'No se pudo leer. Toca Actualizar.',
+    atrasada:'No se cargaron los datos de este día.',espera:'Los datos llegan a las 4:30 de la madrugada, cuando termina el día.'}[d.ctfFalta]}</p></div>`;
+  const c=d.ctf, reg=d.reg||{ef:0,tc:0,tr:0}, A=c.areas||{}, suma=k=>Object.values(A).reduce((a,r)=>a+r[k],0), otras=Object.values(A).some(r=>r.otras_c);
+  const areas=['Hospedaje','Restaurante','Spa','Tienda',...(A['Sin clasificar']?['Sin clasificar']:[])];
+  const dif=(n,tol)=>{ const mal=Math.abs(n)>tol; return `<td class="${mal?'bad':'ok'}"><b>${money(n)}</b><small>${!mal?'cuadra':n<0?'falta anotar':'anotado de más'}</small></td>`; };
+  const f=[['Efectivo',d.ag.ef_f+reg.ef,c.contifico.ef,TOL_EF],['Tarjeta',d.ag.tc_f+reg.tc,c.contifico.tc,TOL_TC],['Transf.',d.ag.tr_f+reg.tr,c.contifico.tr,TOL_TR]];
+  const tot=i=>f.reduce((a,r)=>a+r[i],0);
+  const notas=[c.mixto_c?`${money(c.mixto_c)} se cobraron de otra forma en Contífico y no entran en la tabla.`:'',c.por_cobrar_c?`${money(c.por_cobrar_c)} facturados siguen por cobrar.`:'',
+    c.sin_autorizar_c?`${money(c.sin_autorizar_c)} están en documentos que el SRI todavía no autoriza: salen en "Otras facturas" y no en la comparación.`:'',
+    (c.sin_clasificar||[]).length?`Sin área asignada: ${c.sin_clasificar.join('; ')}.`:''].filter(Boolean);
+  return caja+`<div class="dos">
+    ${x.todos?`<table class="t-caja"><caption>Lo anotado con factura contra lo facturado</caption><thead><tr><th scope="col">Pago</th><th scope="col">Caja</th><th scope="col">Contífico</th><th scope="col">Diferencia</th></tr></thead>
+      <tbody>${f.map(([n,a,b,t])=>`<tr><th scope="row">${n}</th><td>${money(a)}</td><td>${money(b)}</td>${dif(a-b,t)}</tr>`).join('')}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td>${money(tot(1))}</td><td>${money(tot(2))}</td><td>${money(tot(1)-tot(2))}</td></tr></tfoot></table>`:''}
+    <table class="t-areas"><caption>Ventas por área, según las facturas</caption><thead><tr><th scope="col">Área</th><th scope="col">${otras?'Facturas de la caja':'Ventas'}</th>${otras?'<th scope="col">Otras facturas (agencias)</th>':''}</tr></thead>
+      <tbody>${areas.map(n=>{const r=A[n]||{caja_c:0,otras_c:0}; return `<tr><th scope="row">${n}</th><td>${money(r.caja_c)}</td>${otras?`<td>${money(r.otras_c)}</td>`:''}</tr>`;}).join('')}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td>${money(suma('caja_c'))}</td>${otras?`<td>${money(suma('otras_c'))}</td>`:''}</tr></tfoot></table></div>
+    <p class="muted small">${notas.map(t=>esc(t)+'<br>').join('')}Datos de Contífico del ${esc(diaCorto(fmtDia.format(new Date(c.cargado_at))))} a las ${hora(c.cargado_at)}.</p></div>`;
 }
 function htmlAdmin(){
   if(!ADM) return `<div class="panel"><h2>Administración</h2><p>Aquí se ven las diferencias de cada día, los cobros sin factura y los PIN. Entra con tu PIN de administración.</p><button class="btn pri" data-act="admEntrar">Entrar</button></div>`;
@@ -376,14 +415,11 @@ function htmlAdmin(){
         <div><span>Entregas a administración</span>${v(x.entregas)}</div>
         <div><span>Contado al cierre</span>${v(d.cierre_c)}</div>
         <div><span>Diferencia de efectivo</span>${v(x.difCaja,sem(x.difCaja,TOL_EF))}</div>
-        <div><span>Efectivo facturado (Contífico)</span>${v(d.contifico?d.contifico.ef:null)}</div>
-        <div><span>Facturado y no anotado</span>${v(x.efVsCont,sem(x.efVsCont,TOL_EF))}</div>
         <div><span>Pendiente de facturar</span>${v(x.pend.c,x.pend.c>0?'bad':'ok')}</div>
         <div><span>Lote Datafast</span>${v(d.lote_c)}</div>
         <div><span>Tarjeta anotada</span>${v(x.tcAnot)}</div>
-        <div><span>Tarjeta facturada (Contífico)</span>${v(d.contifico?d.contifico.tc:null)}</div>
         <div><span>Tarjeta sin explicar</span>${v(x.tcSinExp,sem(x.tcSinExp,TOL_TC))}</div>
-      </div></div>`).join('');
+      </div>${htmlContifico(d,x)}</div>`).join('');
   h+=`<div class="panel"><h2>PIN de cada persona</h2><p class="muted small">El PIN de caja es de 2 números y sirve para saber quién anotó. El de administración es de 4. Tú los creas o los cambias aquí; nadie más puede.</p>
     ${pinEdit&&pinEdit.ok?`<p class="aviso ok">${esc(pinEdit.ok)}</p>`:''}
     <div>${E.personas.map(p=>`<div class="persona"><span><b>${esc(p.nombre)}</b> <span class="muted small">· ${p.rol==='admin'?'administración':'caja'} · ${p.tiene_pin?'con PIN':'sin PIN'}</span></span>
