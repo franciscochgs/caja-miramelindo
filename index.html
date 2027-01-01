@@ -192,6 +192,8 @@ input.monto{font-family:var(--font-b);font-size:1.6rem;font-weight:700;letter-sp
 .den input{min-height:44px;text-align:center;padding:4px}
 .den .btn{min-height:44px;padding:0;font-size:1.2rem}
 .dens{display:flex;flex-direction:column;gap:8px}
+.den input{appearance:textfield;-moz-appearance:textfield} .den input::-webkit-inner-spin-button,.den input::-webkit-outer-spin-button{appearance:none;-webkit-appearance:none;margin:0}
+@media (max-width:480px){.den{grid-template-columns:44px 44px minmax(56px,1fr) 44px 72px;gap:6px}}
 /* cierre: todo en una pantalla. En computadora, el conteo a la izquierda y lo demás a la derecha. */
 .cierre{display:grid;gap:22px 32px} .cierre fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:12px}
 .cierre .lado{display:flex;flex-direction:column;gap:22px;min-width:0} .cierre h3{font-size:1.1rem} .cierre fieldset:disabled{opacity:.6} .cierre fieldset:disabled *{cursor:default}
@@ -1282,6 +1284,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!flow&&v
 // Solo en esta demostración: con #anotar en la dirección se entra directo a anotar.
 if(location.hash==='#anotar') setTimeout(()=>{ TURNO={p:persona(2),pin:'12'}; pintar(); alEntrar(); },400);
 if(location.hash==='#admin') setTimeout(async()=>{ vista='admin'; ADM={p:persona(5),pin:'1234',data:null}; await cargarAdmin(); },400);
+if(location.hash==='#cerrar') setTimeout(async()=>{ flow={tipo:'cerrar',paso:'x',p:persona(2),pin:'12',d:{},err:''}; await trasPin(); const p=(s,v)=>{const i=$(s);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))}; p('#den-1000',1);p('#den-500',1);p('#den-100',5);p('#den-25',8);p('#f-lote','48');p('#f-monto','12'); },400);
 </script>
 </body>
 </html>

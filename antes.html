@@ -1055,6 +1055,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!flow&&v
 // Solo en esta demostración: con #anotar en la dirección se entra directo a anotar.
 if(location.hash==='#anotar') setTimeout(()=>{ TURNO={p:persona(2),pin:'12'}; pintar(); alEntrar(); },400);
 if(location.hash==='#admin') setTimeout(async()=>{ vista='admin'; ADM={p:persona(5),pin:'1234',data:null}; await cargarAdmin(); },400);
+if(location.hash==='#cerrar') setTimeout(async()=>{ flow={tipo:'cerrar',paso:'x',p:persona(2),pin:'12',d:{},err:''}; await trasPin(); const p=(s,v)=>{const i=$(s);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))}; p('#den-1000',1);p('#den-500',1);p('#den-100',5);p('#den-25',8);p('#f-lote','48');p('#f-monto','12'); },400);
 </script>
 </body>
 </html>
