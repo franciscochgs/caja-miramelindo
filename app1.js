@@ -60,7 +60,7 @@ function remoto(){
 
 /* ---------- modo demostración: las mismas reglas, con datos de ejemplo en este navegador ---------- */
 function demo(){
-  const KEY='caja-demo-v4', pinDe=x=>x.rol==='admin'?'1234':'12';
+  const KEY='caja-demo-v5', pinDe=x=>x.rol==='admin'?'1234':'12';
   const PERS=[{id:1,nombre:'Manuel',rol:'cajero',recibe:true},{id:2,nombre:'Israel',rol:'cajero',recibe:false},{id:3,nombre:'Anselmo',rol:'cajero',recibe:false},{id:4,nombre:'Juan',rol:'cajero',recibe:true},{id:5,nombre:'Francisco',rol:'admin',recibe:true},{id:6,nombre:'Mariana',rol:'cajero',recibe:false},{id:7,nombre:'María',rol:'cajero',recibe:false},{id:8,nombre:'Carla',rol:'cajero',recibe:false},{id:9,nombre:'Karina',rol:'cajero',recibe:false},{id:10,nombre:'Patricia',rol:'cajero',recibe:true}];
   const nom=id=>(PERS.find(p=>p.id===id)||{}).nombre;
   const s2=(l,f)=>l.filter(x=>x.forma===f).reduce((a,x)=>a+x.monto_c,0);
@@ -73,25 +73,31 @@ function demo(){
   const semilla=()=>{
     S={offset:0,seq:100,jornadas:[],movs:[],contifico:{},ajustes:[]};
     const h=hoy(), a=masDias(h,-1);
-    S.jornadas.push({id:1,fecha:a,quedo_antes_c:1000,abierta_por:'Israel',abierta_at:aLas(a,7,5),apertura_c:1000,cerrada_por:'Manuel',cerrada_at:aLas(a,18,40),cierre_c:20900,lote_c:40882,tardio:false});
+    // Anteayer faltó facturar $45.00 de lo que se cobró con tarjeta; esa factura se hizo ayer.
+    const b=masDias(h,-2);
+    S.jornadas.push({id:3,fecha:b,quedo_antes_c:1000,abierta_por:'Israel',abierta_at:aLas(b,7,0),apertura_c:1000,cerrada_por:'Israel',cerrada_at:aLas(b,18,30),cierre_c:1000,lote_c:18000,tardio:false});
+    S.contifico[b]={contifico:{ef:0,tc:13500,tr:5000},cargado_at:aLas(a,4,30),cobros:[['06598','Tarjeta',8500],['06599','Tarjeta',5000],['06600','Transferencia',5000]],
+      areas:{Hospedaje:{caja_c:8500,otras_c:0},Restaurante:{caja_c:5000,otras_c:0},Spa:{caja_c:5000,otras_c:0}}};
+    S.jornadas.push({id:1,fecha:a,quedo_antes_c:1000,abierta_por:'Israel',abierta_at:aLas(a,7,5),apertura_c:1000,cerrada_por:'Manuel',cerrada_at:aLas(a,18,40),cierre_c:20900,lote_c:25856,tardio:false});
     const c=(id,jid,f,hh,mm,forma,fact,monto,por,det,mot)=>({id,jid,tipo:'cobro',forma,facturado:fact,monto_c:monto,por,hora:aLas(f,hh,mm),detalle:det||'',motivo:mot||null});
     S.movs.push(
-      c(1,1,a,8,20,'Efectivo',true,4500,'Israel'), c(2,1,a,10,5,'Tarjeta',true,12256,'Israel'), c(3,1,a,12,40,'Efectivo',true,2350,'Manuel'),
+      c(17,3,b,11,20,'Transferencia',true,5000,'Israel'),
+      c(1,1,a,8,20,'Efectivo',true,4500,'Israel'), c(3,1,a,12,40,'Efectivo',true,2350,'Manuel'),
       c(4,1,a,14,10,'Tarjeta',false,13600,'Manuel','Almuerzo mesa 4, turistas alemanes','Cliente sin datos para la factura'),
-      c(5,1,a,15,0,'Tarjeta',true,7000,'Manuel'), c(6,1,a,16,15,'Efectivo',true,9500,'Manuel'),
+      c(5,1,a,15,0,'Efectivo',true,7000,'Manuel'), c(6,1,a,16,15,'Efectivo',true,9500,'Manuel'),
       c(7,1,a,17,30,'Efectivo',false,4700,'Israel','Cena, pareja de EE. UU.','Cliente sin datos para la factura'),
       {id:8,jid:1,tipo:'pago',concepto:'Gas',detalle:'',monto_c:1200,por:'Manuel',hora:aLas(a,9,30),recibo:true},
       {id:9,jid:1,tipo:'pago',concepto:'Colas y bebidas',detalle:'',monto_c:1900,por:'Israel',hora:aLas(a,11,15),recibo:true},
       {id:10,jid:1,tipo:'entrega',recibe:'Manuel',monto_c:19000,por:'Manuel',hora:aLas(a,18,41),al_cierre:true,detalle:''});
-    // Contífico se carga a las 4:30 de la madrugada siguiente. El de ayer trae una transferencia que nadie anotó y otra que se anotó como tarjeta.
-    S.contifico[a]={contifico:{ef:16350,tc:12256,tr:12500},cargado_at:aLas(h,4,30),
-      cobros:[['06601','Efectivo',4500],['06602','Tarjeta',12256],['06603','Efectivo',2350],['06604','Transferencia',7000],['06605','Efectivo',9500],['06606','Transferencia',5500]],
-      areas:{Hospedaje:{caja_c:12256,otras_c:0},Restaurante:{caja_c:21850,otras_c:12000},Spa:{caja_c:4500,otras_c:0},Tienda:{caja_c:2500,otras_c:0}}};
+    // Contífico se carga a las 4:30 de la madrugada siguiente. El de ayer trae una transferencia que nadie anotó y otra que se anotó como efectivo.
+    S.contifico[a]={contifico:{ef:16350,tc:16756,tr:12500},cargado_at:aLas(h,4,30),
+      cobros:[['06601','Efectivo',4500],['06602','Tarjeta',12256],['06603','Efectivo',2350],['06604','Transferencia',7000],['06605','Efectivo',9500],['06606','Transferencia',5500],['06607','Tarjeta',4500]],
+      areas:{Hospedaje:{caja_c:16756,otras_c:0},Restaurante:{caja_c:21850,otras_c:12000},Spa:{caja_c:4500,otras_c:0},Tienda:{caja_c:2500,otras_c:0}}};
     S.contifico[h]={contifico:{ef:18500,tc:4800,tr:7700},cargado_at:aLas(masDias(h,1),4,30),
       areas:{Hospedaje:{caja_c:12000,otras_c:0},Restaurante:{caja_c:14200,otras_c:0},Spa:{caja_c:4800,otras_c:0}}};
     S.jornadas.push({id:2,fecha:h,quedo_antes_c:1900,abierta_por:'Israel',abierta_at:aLas(h,7,12),apertura_c:1900,cerrada_at:null});
     S.movs.push(
-      c(11,2,h,8,45,'Efectivo',true,6500,'Israel'), c(12,2,h,10,30,'Tarjeta',true,4800,'Israel'), c(13,2,h,13,10,'Efectivo',true,12000,'Anselmo'),
+      c(11,2,h,8,45,'Efectivo',true,6500,'Israel'), c(13,2,h,13,10,'Efectivo',true,12000,'Anselmo'),
       {id:14,jid:2,tipo:'pago',concepto:'Gas',detalle:'',monto_c:1200,por:'Anselmo',hora:aLas(h,9,40),recibo:true},
       {id:15,jid:2,tipo:'pago',concepto:'Personal extra',detalle:'Elsa, día extra',monto_c:2000,por:'Israel',hora:aLas(h,11,5),recibo:false},
       {id:16,jid:2,tipo:'entrega',recibe:'Manuel',monto_c:15000,por:'Manuel',hora:aLas(h,14,20),al_cierre:false,detalle:''});
@@ -236,7 +242,10 @@ const colMonto=f=>['ef','tc','tr'].find(c=>f[c].trim())||'ef';   // la columna d
 function ajustarHoja(){ for(const g of ['ent','sal']){ const h=HOJA[g]; while(h.length<VACIAS||!filaVacia(g,h[h.length-1])) h.push(filaNueva(g)); } }
 const hayBorradores=()=>['ent','sal'].some(g=>HOJA[g].some(f=>!filaVacia(g,f)));
 function limpiarHoja(){ HOJA.ent=[]; HOJA.sal=[]; AVISO.ent={ok:'',err:''}; AVISO.sal={ok:'',err:''}; }
+// La tarjeta se anota una sola vez, con el lote, al cerrar. Solo un cobro sin factura lleva su monto en tarjeta (y ya va dentro del lote).
+const pideTc=f=>E.modo!=='todos'||f.sinf;
 const celda=(g,k,c)=>document.querySelector(`#vista [data-g="${g}"][data-k="${k}"][data-c="${c}"]`);
+const colEn=(g,k,c)=>celda(g,k,c)?c:'ef';   // en Entradas no todas las filas tienen Tarjeta
 function enfocar(g,k,c){ const el=celda(g,k,c); if(el&&!el.disabled){ el.focus(); if(el.select&&el.type==='text') el.select(); } return el; }
 const quitaTildes=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 // Adivina la categoría de un pago por lo que se escribió. Si no reconoce nada, queda en "Otro".
@@ -362,6 +371,7 @@ function htmlMovs(editable){
   const ef=s(m=>m.tipo==='cobro'&&m.forma==='Efectivo'), tc=s(m=>m.tipo==='cobro'&&m.forma==='Tarjeta'), tr=s(m=>m.tipo==='cobro'&&m.forma==='Transferencia');
   const pg=s(m=>m.tipo==='pago'), en=s(m=>m.tipo==='entrega'), ad=s(m=>m.tipo==='aporte');
   const rapido=editable&&E.estado==='abierta'&&TURNO, todos=E.modo==='todos';
+  const lote=todos?loteGuardado():null, tcv=lote!=null?lote:tc;   // ya cerrada: el lote es todo lo cobrado con tarjeta, no se suma a lo anotado
   if(rapido) ajustarHoja();
   const cls=m=>`hfila mov ${m.anulado?'nulo':''} ${ULTIMO&&ULTIMO.ids.includes(m.id)?'nueva':''}`;
   const anular=m=>!m.anulado&&editable?`<button class="btn link" data-act="flow" data-tipo="anular" data-id="${m.id}">Anular</button>`:'';
@@ -389,14 +399,14 @@ function htmlMovs(editable){
   const chk=(g,f,i,c,al)=>`<label class="chk"><input type="checkbox" ${at(g,f,i,c)} ${f[c]?'checked':''} aria-label="${al}"></label>`;
   const borrE=(f,i)=>{ const sinf=!todos||f.sinf;
     return `<div class="hfila borr ${f.mal?'mal':''} ${f.ocupada?'ocupada':''}" data-fila="ent" data-k="${f.k}">
-      <span class="c-vac"></span>${num('ent',f,i,'ef','Efectivo')}${num('ent',f,i,'tc','Tarjeta')}${num('ent',f,i,'tr','Transferencia')}
+      <span class="c-vac"></span>${num('ent',f,i,'ef','Efectivo')}${sinf?num('ent',f,i,'tc','Tarjeta'):'<span class="n alcierre" title="La tarjeta se anota una sola vez, con el lote, al cerrar la caja">al cierre</span>'}${num('ent',f,i,'tr','Transferencia')}
       ${todos?chk('ent',f,i,'sinf','No se hizo la factura'):'<span></span>'}
       ${sinf?`<div class="sf">${txt('ent',f,i,'det','Detalle: qué se cobró y a quién','Detalle: qué se cobró y a quién','','maxlength="200"')}<select ${at('ent',f,i,'mot')} aria-label="Por qué no hay factura"><option value="">¿Por qué no hay factura?</option>${MOTIVOS.map(o=>`<option ${o===f.mot?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`:''}
     </div>`; };
   const borrS=(f,i)=>`<div class="hfila borr ${f.mal?'mal':''} ${f.ocupada?'ocupada':''}" data-fila="sal" data-k="${f.k}">
       ${txt('sal',f,i,'det','Qué se pagó o a quién','Qué se pagó o a quién','','maxlength="200"')}${num('sal',f,i,'monto','Cuánto se pagó')}
       ${chk('sal',f,i,'recibo','Hay recibo')}<span></span></div>`;
-  const mini=pares=>`<dl class="mini num">${pares.map(([k,v])=>`<div><dt>${k}</dt><dd>${money(v)}</dd></div>`).join('')}</dl>`;
+  const mini=pares=>`<dl class="mini num">${pares.map(([k,v])=>`<div><dt>${k}</dt><dd>${typeof v==='string'?`<span class="muted">${v}</span>`:money(v)}</dd></div>`).join('')}</dl>`;
   // Con la caja abierta y nadie anotando, la hoja igual se ve, con una fila que invita a empezar (pide el PIN).
   const invita=editable&&E.estado==='abierta'&&!TURNO;
   const hoja=(g,cab,filas,borr,vacio,que)=>(filas.length||rapido||invita)
@@ -404,14 +414,23 @@ function htmlMovs(editable){
     : `<p class="muted">${vacio}</p>`;
   const pieHoja=(g,l,ayuda)=>!rapido?'':`<div class="hoja-pie"><p class="err" id="q-err${l}">${esc(AVISO[g].err)}</p><p class="hecho" role="status" id="q-ok${l}">${esc(AVISO[g].ok)}</p><p class="muted small">${ayuda}</p></div>`;
   return `<div class="listas">
-    <div class="panel" id="listaEntradas"><div class="fila"><h2>Entradas</h2><b class="num tot">${money(ef+tc+tr+ad)}</b></div>
-      ${mini([['Efectivo',ef],['Tarjeta',tc],['Transferencia',tr],...(ad?[['De administración',ad]]:[])])}
+    <div class="panel" id="listaEntradas"><div class="fila"><h2>Entradas</h2><b class="num tot">${money(ef+tcv+tr+ad)}</b></div>
+      ${mini([['Efectivo',ef],['Tarjeta',tcv||lote===0||!todos?tcv:E.jornada&&E.jornada.cerrada_at?'En el lote':'Al cerrar'],['Transferencia',tr],...(ad?[['De administración',ad]]:[])])}
       ${hoja('ent',`<span>Hora</span><span class="n">Efectivo</span><span class="n">Tarjeta</span><span class="n">Transf.</span><span class="c-x">${rapido&&todos?'Sin fact.':''}</span>`,ent.map(filaE),HOJA.ent.map(borrE),'Todavía no hay entradas.','una entrada')}
-      ${pieHoja('ent','C','Escribe el monto en su columna y aprieta <b>Enter</b> (o pasa a otra fila): se guarda sola y baja a la siguiente.'+(todos?' Si no hay factura, marca <b>Sin fact.</b> y escribe el detalle.':''))}</div>
+      ${pieHoja('ent','C','Escribe el monto en su columna y aprieta <b>Enter</b> (o pasa a otra fila): se guarda sola y baja a la siguiente.'+(todos?' La tarjeta no se anota aquí: va una sola vez, con el lote, al cerrar. Si no hay factura, marca <b>Sin fact.</b> y escribe el detalle.':''))}</div>
     <div class="panel" id="listaSalidas"><div class="fila"><h2>Salidas</h2><b class="num tot">${money(pg+en)}</b></div>
       ${mini([['Pagos',pg],['Entregas a administración',en]])}
       ${hoja('sal',`<span>Detalle</span><span class="n">Monto</span><span class="c-r">Recibo</span><span class="c-x"></span>`,sal.map(filaS),HOJA.sal.map(borrS),'Todavía no hay salidas.','una salida')}
       ${pieHoja('sal','P','Escribe qué se pagó y el monto, marca si hay recibo y aprieta <b>Enter</b> (o pasa a otra fila).')}</div>
   </div>`;
 }
+
+// El servidor no devuelve el lote a la pantalla de caja: se recuerda en este equipo el que se escribió al cerrar.
+function loteGuardado(){ try{ const l=JSON.parse(localStorage.getItem('caja-lote')), j=E.jornada; return l&&j&&j.cerrada_at&&l.id===j.id&&l.at===j.cerrada_at?l.c:null; }catch(e){ return null; } }
+function recordarLote(c){ try{ const j=E.jornada; if(c!=null&&j&&j.cerrada_at) localStorage.setItem('caja-lote',JSON.stringify({id:j.id,at:j.cerrada_at,c})); }catch(e){} }
+const tarjetaAnotada=()=>E.movs.filter(m=>!m.anulado&&m.tipo==='cobro'&&m.forma==='Tarjeta').reduce((a,m)=>a+m.monto_c,0);
+// Puede haber más de un cierre de lote en el día: se escribe cada uno y se guarda la suma.
+function htmlLotes(d){ return d.lotes.map((v,i)=>`<div class="campo"><label for="f-lote${i||''}">${i?`Lote ${i+1}`:'Total que sale en el papel del cierre de lote'}</label><input class="monto num" type="text" inputmode="decimal" autocomplete="off" id="f-lote${i||''}" data-lote="${i}" placeholder="0.00" value="${esc(v)}"></div>`).join('')
+  +(d.lotes.length>1?`<p class="fila"><span>Suma de los lotes</span><b class="num" id="sumaLotes">${sumaLotes(d)}</b></p>`:'')+(d.lotes.length<6?'<button type="button" class="btn sm" data-act="loteMas">+ Otro lote</button>':''); }
+const sumaLotes=d=>{ const l=d.lotes.map(t=>t.trim()).filter(Boolean).map(cents); return l.every(n=>n>=0)?money(l.reduce((a,n)=>a+n,0)):'—'; };
 

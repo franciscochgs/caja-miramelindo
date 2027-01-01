@@ -53,7 +53,7 @@ const fs = require('fs');
   const turno = async (quien, d) => { if (await p.locator('[data-act=turnoSalir]').count()) await p.click('[data-act=turnoSalir]'); await p.click('.btn[data-tipo=turno]'); await pin(quien, d); await p.waitForSelector('#h-ent-0-ef'); };
   const guardado = (campo, l) => p.waitForFunction(([campo, l]) => document.querySelector(campo).value === '' && /Guardado/.test(document.querySelector('#q-ok' + l).textContent) && !document.querySelector('.borr.ocupada'), [campo, l]);
   const COL = { Efectivo: 'ef', Tarjeta: 'tc', Transferencia: 'tr' };
-  const cobro = async (monto, forma, sinf) => { const c = '#h-ent-0-' + COL[forma]; await p.fill(c, monto); if (sinf) { await p.check('#h-ent-0-sinf'); await p.selectOption('#h-ent-0-mot', { label: sinf[0] }); await p.fill('#h-ent-0-det', sinf[1]); } await p.press(c, 'Enter'); await guardado(c, 'C'); };
+  const cobro = async (monto, forma, sinf) => { const c = '#h-ent-0-' + COL[forma]; if (sinf) await p.check('#h-ent-0-sinf'); await p.fill(c, monto); if (sinf) { await p.selectOption('#h-ent-0-mot', { label: sinf[0] }); await p.fill('#h-ent-0-det', sinf[1]); } await p.press(c, 'Enter'); await guardado('#h-ent-0-ef', 'C'); };
   const pago = async (que, monto, recibo) => { await p.fill('#h-sal-0-det', que); await p.fill('#h-sal-0-monto', monto); if (recibo === 'si') await p.check('#h-sal-0-recibo'); await p.press('#h-sal-0-monto', 'Enter'); await guardado('#h-sal-0-monto', 'P'); };
   const chip = (g, t) => p.click(`[data-grupo=${g}] .chip:has-text("${t}")`);
   const listo = async () => { await p.waitForSelector('.aviso.ok'); };
@@ -99,7 +99,7 @@ const fs = require('fs');
   ok('quien abrió queda anotando, sin volver a poner el PIN', /Anotando ahora: Israel/.test(await T()) && await p.locator('.borr').count() === 6);
   await cobro('20', 'Efectivo');
   await cobro('82,72', 'Tarjeta', ['Cliente sin datos para la factura', 'Almuerzo, familia francesa']);
-  ok('hoja: el monto y Enter; la fila queda vacía y el cursor en la misma columna de la fila siguiente', await p.inputValue('#h-ent-0-tc') === '' && await p.locator('#h-ent-0-det').count() === 0 && !(await p.isChecked('#h-ent-0-sinf')) && await p.evaluate(() => document.activeElement.id) === 'h-ent-0-tc');
+  ok('hoja: el monto y Enter; la fila queda vacía y el cursor en la fila siguiente (en Efectivo: la tarjeta va al cierre)', await p.locator('#h-ent-0-tc').count() === 0 && await p.locator('#h-ent-0-det').count() === 0 && !(await p.isChecked('#h-ent-0-sinf')) && await p.evaluate(() => document.activeElement.id) === 'h-ent-0-ef');
   let r = (await db.query(`select m.tipo, m.monto_c, m.forma, m.facturado, m.motivo, m.detalle, pp.nombre por from caja.movimientos m join caja.personas pp on pp.id = m.por order by m.id`)).rows;
   ok('los dos cobros quedaron en la base (acepta coma decimal)', r.length === 2 && r[0].monto_c === 2000 && r[0].facturado === true && r[0].detalle === '' && r[0].motivo === null && r[1].monto_c === 8272 && r[1].facturado === false && r[1].detalle === 'Almuerzo, familia francesa' && r[0].por === 'Israel' && r[1].motivo === 'Cliente sin datos para la factura', r);
   await turno('Manuel', '22'); await p.fill('#h-sal-0-det', 'GAS'); await p.fill('#h-sal-0-monto', '12'); await p.check('#h-sal-0-recibo');
@@ -254,7 +254,6 @@ const fs = require('fs');
   await atrasar(); await p.reload(); await p.waitForSelector('[data-tipo=abrir]');
   ok('al día siguiente, antes de abrir, el pendiente está a la vista', /Hospedaje familia, hab\. 4/.test(await T()));
   await p.click('[data-tipo=abrir]'); await pin('Israel', '11'); await p.waitForSelector('#den-100'); await p.fill('#den-100', '4'); await p.click('[data-act=okConteo]'); await listo(); await p.click('[data-act=fin]');
-  await cobro('123.50', 'Tarjeta');
   // Contífico tiene la factura única de hoy: 846.56 + 123.50, todo con tarjeta
   await contifico(await fechaJ('desc'), [{ lineas: [['01_HOSPEDAJE', 'Habitación', 84656], ['05_PLATOS', 'Cena', 12350]], cobros: [['Tarjeta', 97006]] }]);
   const entrarAdmin = async () => { await p.click('#tab-admin'); await p.click('[data-act=admEntrar]'); await teclas('9090'); await p.waitForSelector('ul.at'); return T(); };
@@ -271,23 +270,52 @@ const fs = require('fs');
   ok('recién cerrada: avisa cuándo llega, sin adelantar diferencias', /Los datos llegan a las 4:30 de la madrugada/.test(await dia(0)) && !/Contífico tiene \$846\.56/.test(A2), await dia(0));
   const cargado = c => db.query(`update caja.contifico_dia set cargado_at = (fecha + $1::interval) at time zone 'America/Guayaquil' where fecha = caja._hoy()`, [c]);
   await cargado('1 day 4 hours 30 minutes'); await p.click('[data-act=admRecargar]'); await p.waitForFunction(() => document.querySelector('.dia').querySelector('table')); A2 = await T();
-  ok('si nadie marca la factura, administración ve los $846.56 como facturados y no anotados', /Contífico tiene \$846\.56 facturados con tarjeta que no se anotaron/.test(A2) && /Tarjeta \$123\.50 \$970\.06 −\$846\.56 falta anotar/.test(await dia(0)), await dia(0));
+  ok('si nadie marca la factura, administración ve los $846.56 facturados de más', /Contífico tiene \$846\.56 más en tarjeta que el lote/.test(A2) && /Tarjeta \$123\.50 \$970\.06 −\$846\.56 facturado de más/.test(await dia(0)), await dia(0));
   await p.click('#tab-caja'); await p.waitForSelector('#pendientes');
   await p.locator('#pendientes .mov:has-text("Hospedaje familia") [data-tipo=facturado]').click(); await pin('Israel', '11'); await p.fill('#f-detalle', '001-002-6500'); await p.click('[data-act=okFacturado]'); await listo(); await p.click('[data-act=fin]');
   r = (await db.query(`select f.nota, f.fecha = caja._hoy() hoy, m.monto_c from caja.facturaciones f join caja.movimientos m on m.id = f.mov_id`)).rows;
   ok('queda marcado en la base con el número de factura y la fecha de hoy', r.length === 1 && r[0].monto_c === 84656 && r[0].nota === '001-002-6500' && r[0].hoy === true, r);
-  ok('sale de pendientes; el cobro no se anotó dos veces', /Pendientes de facturar \$82\.72/.test(await T()) && /Entradas \$123\.50/.test(await T()) && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 84656`)).n === 1);
+  ok('sale de pendientes; el cobro no se anotó dos veces', /Pendientes de facturar \$82\.72/.test(await T()) && /Entradas \$123\.50 Efectivo \$0\.00 Tarjeta \$123\.50/.test(await T()) && (await q1(`select count(*)::int n from caja.movimientos where monto_c = 84656`)).n === 1);
   A2 = await entrarAdmin();
   ok('y administración ya no ve diferencia con Contífico por ese cobro', !/846\.56/.test(A2.split('Entregado a administración')[0]), A2.slice(0, 500));
   await p.screenshot({ path: 's5.png', fullPage: true });
 
-  ok('la tabla queda en cero y da lo mismo que calcula el servidor', /Tarjeta \$970\.06 \$970\.06 \$0\.00 cuadra/.test(await dia(0)), await dia(0));
+  ok('la tabla queda en cero y da lo mismo que calcula el servidor', /Tarjeta \$970\.06 lote \$123\.50 \$970\.06 \$0\.00 cuadra/.test(await dia(0)), await dia(0));
   r = await p.evaluate(async () => (await fetch('/rest/v1/rpc/caja_contifico', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'anon-key' }, body: JSON.stringify({ p_llave: localStorage.getItem('caja-llave'), p_persona: 2, p_pin: '11', p_desde: '2026-12-01', p_hasta: '2026-12-31' }) })).json());
   ok('un cajero no obtiene lo de Contífico aunque llame directo al servidor', r.ok === false && r.codigo === 'rol', r);
   await db.exec(`alter function public.caja_contifico(text, integer, text, date, date) rename to caja_contifico_no`);
   await p.click('[data-act=admRecargar]'); await p.waitForFunction(() => /No se pudo leer/.test(document.querySelector('#vista').innerText)); A2 = await T();
   ok('si Contífico falla, el resto de Administración sigue', /Entregado a administración/.test(A2) && /Contado al cierre/.test(A2) && await p.locator('.dia table').count() === 0);
   await db.exec(`alter function public.caja_contifico_no(text, integer, text, date, date) rename to caja_contifico`);
+  await p.click('#tab-caja');
+
+  // 13. lo que falta un día se factura con fecha del siguiente: se cobran $383.40 con tarjeta en dos lotes, se facturan $300.00, y los $83.40 que faltaban salen al otro día
+  const cierraDia = async lotes => { await p.click('[data-tipo=cerrar]'); await pin('Israel', '11'); await p.waitForSelector('#den-100'); await p.fill('#den-100', '4'); await p.fill('#f-lote', lotes[0]); for (let i = 1; i < lotes.length; i++) { await p.click('[data-act=loteMas]'); await p.fill('#f-lote' + i, lotes[i]); } await p.click('[data-act=okRevisar]'); await p.click('[data-act=okCerrar]'); await cerrado(); await p.click('[data-act=fin]'); };
+  const abreDia = async () => { await atrasar(); await db.exec(`alter table caja.facturaciones disable trigger user; update caja.facturaciones set fecha = fecha - 1; alter table caja.facturaciones enable trigger user;`);   // lo ya facturado se va atrás con su día
+    await p.reload(); await p.waitForSelector('[data-tipo=abrir]'); await p.click('[data-tipo=abrir]'); await pin('Israel', '11'); await p.waitForSelector('#den-100'); await p.fill('#den-100', '4'); await p.click('[data-act=okConteo]'); await listo(); await p.click('[data-act=fin]'); };
+  await db.exec(`delete from caja.contifico_doc; delete from caja.contifico_dia`);
+  await abreDia(); await cierraDia(['300', '83,40']);
+  ok('dos lotes: la base guarda la suma', (await q1(`select lote_c from caja.jornadas order by fecha desc limit 1`)).lote_c === 38340);
+  await abreDia(); await cierraDia(['50']);
+  const [f31, f1] = (await db.query(`select fecha::text f from caja.jornadas order by fecha desc limit 2`)).rows.map(x => x.f).reverse(), noche = '1 day 4 hours 30 minutes';
+  await contifico(f31, [{ lineas: [['05_PLATOS', 'Cena', 30000]], cobros: [['Tarjeta', 30000]] }], noche);
+  await entrarAdmin();
+  ok('primer día: con el lote dice cuánto falta facturar; sin la factura no propone nada', /Tarjeta \$383\.40 \$300\.00 \$83\.40 falta facturar/.test(await dia(1)) && await p.locator('[data-act=cruce]').count() === 0, await dia(1));
+  await contifico(f1, [{ lineas: [['05_PLATOS', 'Desayuno', 5000]], cobros: [['Tarjeta', 5000]] }, { lineas: [['01_HOSPEDAJE', 'Habitación', 8340]], cobros: [['Tarjeta', 8340]] }], noche);
+  await p.click('[data-act=admRecargar]'); await p.waitForFunction(() => document.querySelectorAll('.dia')[0].querySelector('table'));
+  ok('segundo día: sin confirmar sale como sobrante', /Tarjeta \$50\.00 \$133\.40 −\$83\.40 facturado de más/.test(await dia(0)), await dia(0));
+  if (process.env.SIN_CORRECCIONES) ok('sin correcciones en la base no propone la factura de otro día', await p.locator('[data-act=cruce]').count() === 0);
+  else {
+    const foto = async () => JSON.stringify((await db.query('select * from caja.movimientos order by id')).rows) + JSON.stringify((await db.query('select * from caja.jornadas order by id')).rows) + JSON.stringify((await db.query('select * from caja.contifico_cobro order by 1,2,3')).rows), antes = await foto();
+    ok('segundo día: propone la factura del mismo monto', await p.locator('.dia').nth(1).locator('[data-act=cruce]').count() === 1 && /ese mismo monto/.test(await dia(1)), await dia(1));
+    const nA = (await q1('select count(*)::int n from caja.ajustes')).n;
+    await p.click('[data-act=cruce]'); await p.click('[data-act=okCorregir]'); await teclas('1111'); await p.waitForFunction(() => /PIN incorrecto/.test(document.querySelector('#vista').innerText)); ok('con otro PIN no guarda', (await q1('select count(*)::int n from caja.ajustes')).n === nA);
+    await teclas('9090'); await p.waitForSelector('ul.at'); r = await q1('select a.tipo, a.forma, a.monto_c, a.motivo, j.fecha::text f from caja.ajustes a join caja.jornadas j on j.id = a.jornada_id order by a.id desc limit 1');
+    ok('confirmado: queda en la base con el día del consumo, sin cambiar funciones ni tablas', r.tipo === 'agrega' && r.forma === 'Tarjeta' && r.monto_c === 8340 && r.f === f1 && r.motivo === `Consumo del ${f31}, facturado este día.`, r);
+    ok('confirmado: el primer día queda facturado y el segundo no lo cuenta como sobrante', /Tarjeta \$300\.00 lote \$383\.40 \$300\.00 \$0\.00 cuadra/.test(await dia(1)) && /se facturaron el/.test(await dia(1)) && /Tarjeta \$133\.40 lote \$50\.00 \$133\.40 \$0\.00 cuadra/.test(await dia(0)) && !/83\.40/.test(await p.locator('ul.at').innerText()), await dia(1) + ' ## ' + await dia(0));
+    ok('confirmado: cajero, cierres y Contífico siguen idénticos', await foto() === antes);
+    await p.locator('.dia').nth(0).locator('[data-act=revisar]').click(); await p.waitForSelector('[data-act=okCorregir]'); ok('en la revisión del segundo día la tarjeta ya cuadra y no propone tocarla', /Tarjeta \$0\.00 \$0\.00/.test(await T()) && await p.locator('[data-sug]').count() === 0 && /La tarjeta sale del lote y no se corrige/.test(await T()), await T()); await p.click('[data-act=fin]');
+  }
   await p.click('#tab-caja');
 
   ok('la app nunca tocó las tablas: solo llamó funciones caja_*', llamadas.every(f => /^caja_(estado|crear_llave|verificar|crear_pin|abrir|mov|anular|facturado|cerrar|admin|contifico|correcciones|revision|corregir|deshacer)$/.test(f)), [...new Set(llamadas)]);

@@ -51,17 +51,19 @@ function htmlFlow(){
   } else if(f.paso==='cierre'){
     // Una sola pantalla. Lo que debería haber sale solo al revisar, cuando ya contó: antes invitaría a acomodar el conteo.
     const rs=receptores(), d=f.d, cj=cajon(), dif=d.rev&&cj?d.conteo-cj.debe:null, no=d.rev?'disabled':''; if(d.recibe==null&&rs.length) d.recibe=rs[0].id;
+    if(!d.lotes) d.lotes=['']; const tcAn=tarjetaAnotada();
     c=`<div class="cierre"><fieldset ${no}><h3>1. Cuenta el efectivo</h3><p class="muted small">Todo lo que hay en el cajón: cuántos billetes y monedas de cada uno.</p>${htmlDen(f)}
       <div class="total"><span>Total contado</span><b class="num" id="totConteo">$0.00</b></div></fieldset>
       <div class="lado"><fieldset ${no}><h3>2. Lote del Datafast</h3>
-        <div class="campo"><label for="f-lote">Total que sale en el papel del cierre de lote</label><input class="monto num" type="text" inputmode="decimal" autocomplete="off" id="f-lote" placeholder="0.00" value="${esc(d.loteTxt||'')}"></div>
-        <p class="muted small">Si no hubo ningún cobro con tarjeta, escribe 0.${d.tardio?' Si ya no tienes el papel de ese día, déjalo vacío.':''}</p></fieldset>
+        <div id="lotes">${htmlLotes(d)}</div>
+        <p class="muted small">Es todo lo cobrado con tarjeta en el día. Si no hubo ninguno, escribe 0.${d.tardio?' Si ya no tienes el papel de ese día, déjalo vacío.':''}</p></fieldset>
       <fieldset ${no}><h3>3. Lo que sacas del cajón</h3>
         <div class="campo"><label for="f-monto">¿Cuánto sacas ahora?</label><input class="monto num" type="text" inputmode="decimal" autocomplete="off" id="f-monto" placeholder="0.00" value="${esc(d.retTxt||'')}"></div>
         <div class="campo"><span class="lbl">¿Quién lo recibe?</span>${chips('recibe',rs,d.recibe,o=>o.id,o=>o.nombre)}</div>
         <p class="muted small">Si no sacas nada, déjalo vacío. Queda para mañana: <b class="num" id="quedaMan"></b></p></fieldset>
-      ${d.rev?`<div class="rev" id="revCierre" tabindex="-1" data-foco><h3>Revisa antes de cerrar</h3><dl class="resumen num">${cj?`<dt>Debería haber</dt><dd>${money(cj.debe)}</dd>`:''}<dt>Efectivo contado</dt><dd>${money(d.conteo)}</dd><dt>Lote Datafast</dt><dd>${d.lote==null?'Sin dato':money(d.lote)}</dd><dt>Sale ahora del cajón</dt><dd>${d.retiro>0?money(d.retiro)+' · '+esc(persona(d.recibe).nombre):'Nada'}</dd><dt>Queda para mañana</dt><dd>${money(d.conteo-d.retiro)}</dd></dl>
-        ${dif==null?'':(dif===0?'<p class="aviso ok">Cuadra con lo anotado.</p>':`<p class="aviso warn">${dif>0?'Sobran':'Faltan'} ${money(Math.abs(dif))} frente a lo anotado. Revisa si falta anotar algo o vuelve a contar. Si cierras así, la diferencia queda registrada.</p>`)}</div>`:''}
+      ${d.rev?`<div class="rev" id="revCierre" tabindex="-1" data-foco><h3>Revisa antes de cerrar</h3><dl class="resumen num">${cj?`<dt>Debería haber</dt><dd>${money(cj.debe)}</dd>`:''}<dt>Efectivo contado</dt><dd>${money(d.conteo)}</dd><dt>Lote Datafast</dt><dd>${d.lote==null?'Sin dato':money(d.lote)+(d.lotes.length>1?` · ${d.lotes.length} lotes`:'')}</dd><dt>Sale ahora del cajón</dt><dd>${d.retiro>0?money(d.retiro)+' · '+esc(persona(d.recibe).nombre):'Nada'}</dd><dt>Queda para mañana</dt><dd>${money(d.conteo-d.retiro)}</dd></dl>
+        ${dif==null?'':(dif===0?'<p class="aviso ok">Cuadra con lo anotado.</p>':`<p class="aviso warn">${dif>0?'Sobran':'Faltan'} ${money(Math.abs(dif))} frente a lo anotado. Revisa si falta anotar algo o vuelve a contar. Si cierras así, la diferencia queda registrada.</p>`)}
+        ${d.lote!=null&&tcAn>d.lote+TOL_TC?`<p class="aviso warn" id="ojo-lote">Anotaste ${money(tcAn)} con tarjeta y el lote suma ${money(d.lote)}. Revisa si falta otro lote.</p>`:''}</div>`:''}
       <div class="bots2"><p class="err">${esc(f.err)}</p>${d.rev?'<button class="btn pri" data-act="okCerrar">Cerrar caja</button><button class="btn" data-act="editarCierre">Corregir algo</button>':'<button class="btn pri" data-act="okRevisar">Revisar</button>'}</div></div></div>`;
   } else if(f.paso==='anular'){
     const m=E.movs.find(x=>x.id===f.d.id);
@@ -76,6 +78,10 @@ function htmlFlow(){
       <p class="muted small">Esto no anota plata nueva: solo quita el cobro de los pendientes.</p>
       <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okFacturado">Sí, ya se facturó</button>`;
   } else if(f.paso==='revision'){ c=htmlRevision(f);
+  } else if(f.paso==='cruce'){ const i=f.d.items[0];
+    c=`<p>Vas a confirmar que la factura <b>${esc(i.factura.slice(-5))}</b> del ${esc(diaCorto(f.d.fecha))}, por <b class="num">${money(i.monto_c)}</b> en tarjeta, es lo que faltó facturar el <b>${esc(diaCorto(f.d.de))}</b>.</p>
+      <p class="muted small">El ${esc(diaCorto(f.d.de))} deja de tener ese faltante y el ${esc(diaCorto(f.d.fecha))} no lo cuenta como sobrante. No cambia nada en Contífico ni en lo anotado, y se puede deshacer.</p>
+      <p class="err">${esc(f.err)}</p><button class="btn pri" data-act="okCorregir">Confirmar con mi PIN</button>`;
   } else if(f.paso==='deshacer'){
     c=`<p>Vas a deshacer: <b>${esc(textoAjuste(f.d.a))}</b>. No se borra: queda tachada, y el día vuelve a contar lo que anotó el cajero.</p>
       <div class="campo"><label for="f-detalle">¿Por qué se deshace?</label><input type="text" id="f-detalle" autocomplete="off" maxlength="200" data-foco></div>
@@ -93,8 +99,8 @@ async function trasPin(){
   if(f.tipo==='corregir'||f.tipo==='deshacer'){
     const r=f.tipo==='corregir'? await API.corregir(f.p.id,f.pin,f.d.fecha,f.d.items.filter(i=>i.sel).map(({tipo,mov,forma,monto_c,factura,motivo})=>({tipo,mov,forma,monto_c,factura,motivo}))) : await API.deshacer(f.p.id,f.pin,f.d.a.id,f.d.motivo);
     if(flow!==f) return; f.pin='';
-    if(!r.ok){ f.err=r.error; f.paso=f.tipo==='corregir'?'revision':'deshacer'; pintar(); return; }
-    flow=null; await cargarAdmin(); const d=$('#dia-'+f.d.fecha); if(d&&d.scrollIntoView) d.scrollIntoView({block:'start'}); return; }
+    if(!r.ok){ f.err=r.error; f.paso=f.d.de?'cruce':f.tipo==='corregir'?'revision':'deshacer'; pintar(); return; }
+    flow=null; await cargarAdmin(); const d=$('#dia-'+(f.d.de||f.d.fecha)); if(d&&d.scrollIntoView) d.scrollIntoView({block:'start'}); return; }
   if(f.tipo==='turno'){ TURNO={p:f.p,pin:f.pin}; ULTIMO=null; flow=null; pintar(); alEntrar(); return; }
   if(f.tipo==='abrir'||f.tipo==='cerrar'){ f.paso=f.tipo==='abrir'?'conteo':'cierre'; f.d.tardio=E.estado==='atrasada'; }
   else f.paso=f.tipo;
@@ -130,7 +136,7 @@ function leerFila(g,f){
     if(!f[c].trim()) continue; const m=cents(f[c]); if(!(m>0)) return {falta:`Revisa el monto en ${forma}: ${mal}`,c};
     ms.push({c,txt:`${money(m)} en ${forma.toLowerCase()}`,datos:{tipo:'cobro',monto_c:m,forma,facturado:!sinf,motivo:sinf?f.mot:null,detalle:sinf?det:''}});
   }
-  if(!ms.length) return {falta:'Escribe el monto en Efectivo, Tarjeta o Transferencia.',c:'ef'};
+  if(!ms.length) return {falta:`Escribe el monto en Efectivo${sinf?', Tarjeta':''} o Transferencia.`,c:'ef'};
   if(sinf&&!det) return {falta:'Escribe en Detalle qué se cobró y a quién.',c:'det'};
   if(sinf&&!f.mot) return {falta:'Elige por qué no hay factura.',c:'mot'};
   return {movs:ms,sinf};
@@ -224,20 +230,21 @@ document.addEventListener('click',async ev=>{
     const r=await enviar(b,()=>API.abrir(f.p.id,f.pin,den)); if(!r) return; TURNO={p:f.p,pin:f.pin}; ULTIMO=null; await refrescarSilencioso(); listo(`Caja abierta con ${money(r.apertura_c)}.`);
   }
   else if(a==='okRevisar'){
-    const falta=(msg,sel)=>{ avisa(msg); const i=$(sel); if(i) i.focus(); }, {den,t,malo}=leerConteo(), d=f.d, lt=$('#f-lote').value.trim(), rt=$('#f-monto').value.trim(), l=lt===''?null:cents(lt), ret=rt===''?0:cents(rt);
+    const falta=(msg,sel)=>{ avisa(msg); const i=$(sel); if(i) i.focus(); }, {den,t,malo}=leerConteo(), d=f.d, rt=$('#f-monto').value.trim(), ls=d.lotes.map(x=>x.trim()).filter(Boolean), cs=ls.map(cents), malL=d.lotes.findIndex(x=>x.trim()&&!(cents(x)>=0)), l=ls.length?cs.reduce((a,n)=>a+n,0):null, ret=rt===''?0:cents(rt);
     if(malo) return falta('Hay una cantidad que no es válida. Usa solo números enteros.','#vista [data-den]:invalid');
     if(l===null&&!d.tardio) return falta('Escribe el total del lote. Si no hubo tarjeta, pon 0.','#f-lote');
-    if(l!==null&&!(l>=0)) return falta('El total del lote no es válido: solo números, por ejemplo 12.50.','#f-lote');
+    if(malL>=0) return falta('El total del lote no es válido: solo números, por ejemplo 12.50.','#f-lote'+(malL||''));
     if(!(ret>=0)) return falta('Lo que sacas no es válido: solo números, por ejemplo 12.50.','#f-monto');
     if(ret>t) return falta(`No puedes sacar más de lo que contaste (${money(t)}).`,'#f-monto');
     if(ret>0&&d.recibe==null) return avisa('Indica quién recibe lo que sale.');
-    Object.assign(d,{den,conteo:t,lote:l,retiro:ret,loteTxt:lt,retTxt:rt,rev:true}); f.err=''; pintar();
+    Object.assign(d,{den,conteo:t,lote:l,retiro:ret,lotes:ls.length?ls:[''],retTxt:rt,rev:true}); f.err=''; pintar();
   }
+  else if(a==='loteMas'){ f.d.lotes.push(''); $('#lotes').innerHTML=htmlLotes(f.d); const i=$('#f-lote'+(f.d.lotes.length-1)); if(i) i.focus(); }
   else if(a==='editarCierre'){ f.d.rev=false; f.err=''; pintar(); }
   else if(a==='okCerrar'){
     const d=f.d; const r=await enviar(b,()=>API.cerrar(f.p.id,f.pin,d.den,d.lote,d.retiro,d.retiro>0?d.recibe:null)); if(!r) return;
     TURNO=null; ULTIMO=null;
-    await refrescarSilencioso();
+    await refrescarSilencioso(); recordarLote(d.lote);
     listo(`Caja cerrada. Quedan ${money(r.quedo_c)} en el cajón.`, r.tardio?{abrirHoy:r.quedo_c,den:d.den}:null);
   }
   else if(a==='abrirMismo'){
@@ -257,6 +264,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='admSalir'){ ADM=null; pinEdit=null; pintar(); }
   else if(a==='admRecargar'){ await cargarAdmin(); }
   else if(a==='revisar'){ b.disabled=true; await abrirRevision(b.dataset.f); b.disabled=false; }
+  else if(a==='cruce'){ const d=ADM.data.dias.find(x=>x.fecha===b.dataset.f), q=d.prop; flow={tipo:'corregir',paso:'cruce',p:null,pin:'',err:'',d:{fecha:q.en,de:d.fecha,items:[{sel:true,tipo:'agrega',mov:null,forma:'Tarjeta',monto_c:q.monto_c,factura:q.factura,motivo:motivoCruce(d.fecha)}]}}; pintar(); if(window.scrollTo) try{window.scrollTo(0,0);}catch(e){} }
   else if(a==='edAbrir'){ f.d.ed={mov:Number(b.dataset.mov),modo:b.dataset.modo,forma:b.dataset.forma,monto:(Number(b.dataset.monto)/100).toFixed(2),motivo:''}; f.err=''; pintar(); }
   else if(a==='edCerrar'){ f.d.ed=null; f.err=''; pintar(); }
   else if(a==='edOk'){ agregarManual(f); }
@@ -296,12 +304,12 @@ document.addEventListener('keydown',ev=>{
   if(d&&d.g){   // dentro de la hoja: Enter guarda la fila y baja, las flechas suben y bajan, Esc borra la fila
     const g=d.g, k=Number(d.k), h=HOJA[g], i=h.findIndex(x=>x.k===k), f=h[i]; if(!f) return;
     if(ev.key==='Enter'){ ev.preventDefault();
-      if(filaVacia(g,f)){ if(h[i+1]) enfocar(g,h[i+1].k,d.c); return; }
+      if(filaVacia(g,f)){ if(h[i+1]) enfocar(g,h[i+1].k,g==='ent'?colEn(g,h[i+1].k,d.c):d.c); return; }
       if(leerFila(g,f).falta){ guardarFila(g,k); return; }
       ajustarHoja(); const sig=h[i+1], c=g==='sal'?'det':(['ef','tc','tr'].includes(d.c)?d.c:colMonto(f));   // entradas: baja en la misma columna, como en Excel; salidas: vuelve a Detalle
       if(!celda(g,sig.k,c)) pintar();
-      enfocar(g,sig.k,c); guardarFila(g,k); return; }
-    if((ev.key==='ArrowDown'||ev.key==='ArrowUp')&&ev.target.tagName==='INPUT'){ const o=h[i+(ev.key==='ArrowDown'?1:-1)]; if(o){ ev.preventDefault(); enfocar(g,o.k,celda(g,o.k,d.c)?d.c:colMonto(f)); } return; }
+      enfocar(g,sig.k,g==='ent'?colEn(g,sig.k,c):c); guardarFila(g,k); return; }
+    if((ev.key==='ArrowDown'||ev.key==='ArrowUp')&&ev.target.tagName==='INPUT'){ const o=h[i+(ev.key==='ArrowDown'?1:-1)]; if(o){ ev.preventDefault(); enfocar(g,o.k,celda(g,o.k,d.c)?d.c:colEn(g,o.k,colMonto(f))); } return; }
     if(ev.key==='Escape'){ ev.preventDefault(); Object.assign(f,filaNueva(g),{k:f.k}); NK--; AVISO[g]={ok:'',err:''}; pintar(); return; }
     return;
   }
@@ -312,6 +320,7 @@ document.addEventListener('keydown',ev=>{
 });
 document.addEventListener('input',ev=>{
   const d=ev.target.dataset; if(d.den||(flow&&flow.paso==='cierre'&&ev.target.id==='f-monto')) return recalc();
+  if(d.lote){ flow.d.lotes[Number(d.lote)]=ev.target.value; const q=$('#sumaLotes'); if(q) q.textContent=sumaLotes(flow.d); return; }
   if(d.sug){ flow.d.items[Number(d.sug)].sel=ev.target.checked; pintar(); const el=$(`#vista [data-sug="${d.sug}"]`); if(el) el.focus(); return; }
   if(d.ed){ flow.d.ed[d.ed]=ev.target.value; return; }
   if(!d.g) return;
@@ -319,7 +328,7 @@ document.addEventListener('input',ev=>{
   f[d.c]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;
   if(f.mal){ f.mal=false; const fila=ev.target.closest('.borr'); if(fila) fila.classList.remove('mal');
     if(!h.some(x=>x.mal)){ AVISO[g].err=''; const e=$(g==='ent'?'#q-errC':'#q-errP'); if(e) e.textContent=''; } }   // el aviso es de esa fila: se va con ella
-  if(d.c==='sinf'){ if(!f.sinf){ f.mot=''; f.det=''; } pintar(); enfocar(g,f.k,f.sinf?'det':colMonto(f)); return; }
+  if(d.c==='sinf'){ if(!f.sinf){ f.mot=''; f.det=''; if(!pideTc(f)) f.tc=''; } pintar(); enfocar(g,f.k,f.sinf?'det':colMonto(f)); return; }
   if(!filaVacia(g,h[h.length-1])){ ajustarHoja(); pintar(); }   // siempre queda una fila vacía al final
 });
 // En Entradas, tocar la casilla "Sin fact." (o su borde) no es salir de la fila: sin esto, el cobro se guardaría como facturado antes de marcarla.
@@ -346,6 +355,7 @@ async function cargarAdmin(){
   const k=await API.correcciones(ADM.p.id,ADM.pin,masDias(E.hoy,-13),E.hoy);
   if(!ADM) return;
   unirContifico(r.dias,c); for(const d of r.dias) d.corr=k.ok?(k.dias[d.fecha]||{suma:{ef:0,tc:0,tr:0},lista:[]}):null;   // null: no se pudieron leer
+  r.dias.forEach(d=>{ d.cruE=[]; d.cruS=[]; }); unirCruces(r.dias); await buscarCruces(r); if(!ADM) return;
   ADM.data=r; ADM.err=''; pintar();
 }
 // Primero cuenta y anota a mano quien cierra; la comparación viene después. Por eso lo de Contífico de un día no se usa
@@ -360,19 +370,40 @@ function unirContifico(dias,c){
     d.ctfFalta=lista?'':!d.cerrada?'abierta':!(c&&c.ok)?'error':Date.now()>finDia(d.fecha)+2*3600e3?'atrasada':'espera';
   }
 }
+// Lo cobrado con tarjeta un día puede facturarse con fecha de otro: el primero sale con faltante y el segundo con sobrante.
+// Cuando administración confirma que es la misma factura, queda como una corrección del día de la factura, y el motivo dice de qué día era.
+const CRUCE=/^Consumo del (\d{4}-\d\d-\d\d), facturado este día/, motivoCruce=f=>`Consumo del ${f}, facturado este día.`;
+const deQueDia=a=>a.tipo==='agrega'&&a.forma==='Tarjeta'?(CRUCE.exec(a.motivo)||[])[1]||null:null;
+function unirCruces(dias){
+  for(const d of dias) for(const a of (d.corr&&d.corr.lista)||[]){ const de=a.deshecha?null:deQueDia(a); if(!de) continue;
+    d.cruE.push({de,monto_c:a.monto_c,factura:a.factura}); const o=dias.find(x=>x.fecha===de); if(o) o.cruS.push({en:d.fecha,monto_c:a.monto_c,factura:a.factura}); }
+}
+// Busca, en los 7 días siguientes a uno con faltante, una factura en tarjeta por ese mismo monto. Solo la propone: el monto puede coincidir por casualidad.
+async function buscarCruces(r){
+  const x=Object.fromEntries(r.dias.map(d=>[d.fecha,cuentas(d,r.modo)])), con=r.dias.filter(d=>d.corr&&x[d.fecha].falta!=null).sort((a,b)=>a.fecha<b.fecha?-1:1);
+  const faltan=con.filter(d=>x[d.fecha].falta>TOL_TC), sig=d=>con.filter(o=>o.fecha>d.fecha&&o.fecha<=masDias(d.fecha,7));
+  const ver=[...new Set(faltan.flatMap(d=>sig(d).map(o=>o.fecha)))], rev={};
+  await Promise.all(ver.map(async f=>{ const q=ADM&&await API.revision(ADM.p.id,ADM.pin,f); if(q&&q.ok) rev[f]=q.contifico.filter(c=>c.forma==='Tarjeta'&&!c.marcada); }));
+  const usada=new Set();
+  for(const d of faltan){ const n=x[d.fecha].falta, op=sig(d).flatMap(o=>(rev[o.fecha]||[]).filter(c=>Math.abs(c.monto_c-n)<=1&&!usada.has(c.factura)).map(c=>({en:o.fecha,factura:c.factura,monto_c:c.monto_c,sobra:x[o.fecha].falta<=TOL_TC-c.monto_c})));
+    d.prop=op.find(c=>c.sobra)||op[0]||null; if(d.prop) usada.add(d.prop.factura); }
+}
 // Las diferencias de cada día. Todo en centavos; null significa "todavía no se puede saber".
 function cuentas(d,modo){
   const a=d.ag, todos=modo==='todos', c=d.contifico, reg=d.reg||{ef:0,tc:0,tr:0}, k=(d.corr&&d.corr.suma)||{ef:0,tc:0,tr:0}, pend=d.pend||{n:0,c:0};
-  const efAnot=a.ef_f+a.ef_s+k.ef, tcAnot=a.tc_f+a.tc_s+k.tc, apo=a.aportes||0;   // k: lo que suman las correcciones aprobadas
+  const suma=l=>(l||[]).reduce((t,c)=>t+c.monto_c,0), cruE=suma(d.cruE), cruS=suma(d.cruS), kTc=k.tc-cruE;
+  const efAnot=a.ef_f+a.ef_s+k.ef, tcAnot=a.tc_f+a.tc_s+kTc, apo=a.aportes||0;   // k: lo que suman las correcciones aprobadas
   const difAp=d.quedo_antes_c==null?null:d.apertura_c-d.quedo_antes_c;
   const esperado=todos? d.apertura_c+efAnot+apo-a.pagos-a.ent_dia : (c? d.apertura_c+c.ef+a.ef_s+apo-a.pagos-a.ent_dia : null);
   const difCaja=d.cerrada&&esperado!=null? d.cierre_c-esperado : null;
   const efVsCont=todos&&c? c.ef-a.ef_f-reg.ef-k.ef : null;                       // facturado en Contífico que no se anotó (+) o anotado de más (−)
-  const tcVsLote=todos&&d.cerrada&&d.lote_c!=null? d.lote_c-tcAnot : null;   // lote contra lo anotado
-  const tcVsCont=todos&&c? c.tc-a.tc_f-reg.tc-k.tc : null;                       // lo mismo que efVsCont, con tarjeta
+  const porLote=todos&&d.cerrada&&d.lote_c!=null&&!a.tc_f;   // la tarjeta se anotó solo con el lote (antes se anotaba cobro por cobro: esos días siguen por lo anotado)
+  const tcVsLote=todos&&d.cerrada&&d.lote_c!=null&&(!porLote||a.tc_s>d.lote_c)? d.lote_c-tcAnot : null;   // lote contra lo anotado
+  // Tarjeta cobrada que todavía no tiene factura (+) o facturada de más (−), sin contar lo que ya está en Pendientes.
+  const falta=todos&&c&&(porLote||a.tc_f)? (porLote?d.lote_c:tcAnot)-a.tc_s+reg.tc+cruE-cruS-c.tc : null;
   const trVsCont=todos&&c? c.tr-a.tr_f-reg.tr-k.tr : null;                       // y con transferencia
   const tcSinExp=d.cerrada&&d.lote_c!=null&&c? d.lote_c-(c.tc-reg.tc)-a.tc_s : null;  // lote sin factura ni explicación
-  return {k,efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,tcVsCont,trVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre,aportes:apo};
+  return {k,efAnot,tcAnot,difAp,esperado,difCaja,efVsCont,tcVsLote,falta,porLote,trVsCont,tcSinExp,todos,sinFactura:a.ef_s+a.tc_s+a.tr_s,pend,entregas:a.ent_dia+a.ent_cierre,aportes:apo};
 }
 function alertas(d,x,hoy){
   const f=diaCorto(d.fecha), at=[], ab=Math.abs;
@@ -383,7 +414,7 @@ function alertas(d,x,hoy){
   if(x.difCaja!=null&&ab(x.difCaja)>TOL_EF) at.push(`${f}: ${x.difCaja>0?'sobran':'faltan'} ${money(ab(x.difCaja))} en efectivo frente a lo anotado.`);
   if(x.efVsCont!=null&&ab(x.efVsCont)>TOL_EF) at.push(x.efVsCont>0?`${f}: Contífico tiene ${money(x.efVsCont)} facturados en efectivo que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.efVsCont)} en efectivo "con factura" que Contífico no tiene.`);
   if(x.tcVsLote!=null&&ab(x.tcVsLote)>TOL_TC) at.push(x.tcVsLote>0?`${f}: el lote Datafast tiene ${money(x.tcVsLote)} más que los cobros con tarjeta anotados.`:`${f}: se anotaron ${money(-x.tcVsLote)} con tarjeta que no están en el lote Datafast.`);
-  if(x.tcVsCont!=null&&ab(x.tcVsCont)>TOL_TC) at.push(x.tcVsCont>0?`${f}: Contífico tiene ${money(x.tcVsCont)} facturados con tarjeta que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.tcVsCont)} con tarjeta "con factura" que Contífico no tiene.`);
+  if(x.falta!=null&&ab(x.falta)>TOL_TC) at.push(x.falta>0?`${f}: faltan ${money(x.falta)} por facturar en tarjeta.${d.prop?` El ${diaCorto(d.prop.en)} hay una factura por ese monto: confírmala abajo.`:''}`:`${f}: Contífico tiene ${money(-x.falta)} más en tarjeta que ${x.porLote?'el lote':'lo anotado en la caja'}.`);
   if(x.trVsCont!=null&&ab(x.trVsCont)>TOL_TR) at.push(x.trVsCont>0?`${f}: Contífico tiene ${money(x.trVsCont)} facturados por transferencia que no se anotaron en la caja.`:`${f}: se anotaron ${money(-x.trVsCont)} por transferencia "con factura" que Contífico no tiene.`);
   if(d.ctfFalta==='atrasada') at.push(`${f}: no se cargaron los datos de Contífico.`);
   if(!x.todos&&x.tcSinExp!=null&&x.tcSinExp>TOL_TC) at.push(`${f}: el lote Datafast tiene ${money(x.tcSinExp)} sin factura ni explicación.`);
@@ -399,29 +430,35 @@ function htmlContifico(d,x){
     atrasada:'No se cargaron los datos de este día.',espera:'Los datos llegan a las 4:30 de la madrugada, cuando termina el día.'}[d.ctfFalta]}</p></div>`;
   const c=d.ctf, reg=d.reg||{ef:0,tc:0,tr:0}, A=c.areas||{}, suma=k=>Object.values(A).reduce((a,r)=>a+r[k],0), otras=Object.values(A).some(r=>r.otras_c);
   const areas=['Hospedaje','Restaurante','Spa','Tienda',...(A['Sin clasificar']?['Sin clasificar']:[])];
-  const dif=(n,tol)=>{ const mal=Math.abs(n)>tol; return `<td class="${mal?'bad':'ok'}"><b>${money(n)}</b><small>${!mal?'cuadra':n<0?'falta anotar':'anotado de más'}</small></td>`; };
-  const f=[['Efectivo',d.ag.ef_f+reg.ef+x.k.ef,c.contifico.ef,TOL_EF,x.k.ef],['Tarjeta',d.ag.tc_f+reg.tc+x.k.tc,c.contifico.tc,TOL_TC,x.k.tc],['Transf.',d.ag.tr_f+reg.tr+x.k.tr,c.contifico.tr,TOL_TR,x.k.tr]];
-  const conK=(a,q)=>`<td>${money(a)}${q?`<small>anotado ${money(a-q)}</small>`:''}</td>`, corr=d.corr;
+  const dif=(n,tol,tc)=>{ const mal=Math.abs(n)>tol; return `<td class="${mal?'bad':'ok'}"><b>${money(n)}</b><small>${!mal?'cuadra':tc?(n>0?'falta facturar':'facturado de más'):n<0?'falta anotar':'anotado de más'}</small></td>`; };
+  const suT=l=>(l||[]).reduce((t,q)=>t+q.monto_c,0);
+  const f=[['Efectivo',d.ag.ef_f+reg.ef+x.k.ef,c.contifico.ef,TOL_EF,x.k.ef],...(x.falta==null?[]:[['Tarjeta',x.falta+c.contifico.tc,c.contifico.tc,TOL_TC,x.porLote?x.falta+c.contifico.tc-d.lote_c:x.k.tc-suT(d.cruS),x.porLote?'lote':'']]),['Transf.',d.ag.tr_f+reg.tr+x.k.tr,c.contifico.tr,TOL_TR,x.k.tr]];
+  const conK=(a,q,que)=>`<td>${money(a)}${q?`<small>${que||'anotado'} ${money(a-q)}</small>`:''}</td>`, corr=d.corr;
   const tot=i=>f.reduce((a,r)=>a+r[i],0);
-  const notas=[c.mixto_c?`${money(c.mixto_c)} se cobraron de otra forma en Contífico y no entran en la tabla.`:'',c.por_cobrar_c?`${money(c.por_cobrar_c)} facturados siguen por cobrar.`:'',
+  const notas=[x.falta==null?'Este día no tiene lote ni tarjeta anotada: la tarjeta no se compara.':'',
+    ...(d.cruS||[]).map(q=>`${money(q.monto_c)} con tarjeta de este día se facturaron el ${diaCorto(q.en)} (factura ${q.factura.slice(-5)}).`),
+    x.porLote&&d.ag.tc_s?`${money(d.ag.tc_s)} con tarjeta se anotaron sin factura: van aparte, en Pendientes de facturar.`:'',
+    c.mixto_c?`${money(c.mixto_c)} se cobraron de otra forma en Contífico y no entran en la tabla.`:'',c.por_cobrar_c?`${money(c.por_cobrar_c)} facturados siguen por cobrar.`:'',
     c.sin_autorizar_c?`${money(c.sin_autorizar_c)} están en documentos que el SRI todavía no autoriza: salen en "Otras facturas" y no en la comparación.`:'',
     (c.sin_clasificar||[]).length?`Sin área asignada: ${c.sin_clasificar.join('; ')}.`:''].filter(Boolean);
   return caja+`<div class="dos">
-    ${x.todos?`<table class="t-caja"><caption>Lo anotado con factura contra lo facturado</caption><thead><tr><th scope="col">Pago</th><th scope="col">Caja</th><th scope="col">Contífico</th><th scope="col">Diferencia</th></tr></thead>
-      <tbody>${f.map(([n,a,b,t,q])=>`<tr><th scope="row">${n}</th>${conK(a,q)}<td>${money(b)}</td>${dif(a-b,t)}</tr>`).join('')}</tbody>
+    ${x.todos?`<table class="t-caja"><caption>Lo cobrado en la caja contra lo facturado</caption><thead><tr><th scope="col">Pago</th><th scope="col">Caja</th><th scope="col">Contífico</th><th scope="col">Diferencia</th></tr></thead>
+      <tbody>${f.map(([n,a,b,t,q,que])=>`<tr><th scope="row">${n}</th>${conK(a,q,que)}<td>${money(b)}</td>${dif(a-b,t,n==='Tarjeta')}</tr>`).join('')}</tbody>
       <tfoot><tr><th scope="row">Total</th><td>${money(tot(1))}</td><td>${money(tot(2))}</td><td>${money(tot(1)-tot(2))}</td></tr></tfoot></table>`:''}
     <table class="t-areas"><caption>Ventas por área, según las facturas</caption><thead><tr><th scope="col">Área</th><th scope="col">${otras?'Facturas de la caja':'Ventas'}</th>${otras?'<th scope="col">Otras facturas (agencias)</th>':''}</tr></thead>
       <tbody>${areas.map(n=>{const r=A[n]||{caja_c:0,otras_c:0}; return `<tr><th scope="row">${n}</th><td>${money(r.caja_c)}</td>${otras?`<td>${money(r.otras_c)}</td>`:''}</tr>`;}).join('')}</tbody>
       <tfoot><tr><th scope="row">Total</th><td>${money(suma('caja_c'))}</td>${otras?`<td>${money(suma('otras_c'))}</td>`:''}</tr></tfoot></table></div>
+    ${d.prop?`<div class="aviso warn cruce"><p>Faltan ${money(x.falta)} por facturar en tarjeta, y el ${esc(diaCorto(d.prop.en))} hay una factura en tarjeta por ${d.prop.monto_c===x.falta?'ese mismo monto':money(d.prop.monto_c)}: la ${esc(d.prop.factura.slice(-5))}.${d.prop.sobra?'':' Ese otro día no sobra tarjeta: confirma que no sea una venta de ese día.'}</p><button class="btn sm" data-act="cruce" data-f="${d.fecha}">Es la misma: confirmar</button></div>`:''}
     <p class="muted small">${notas.map(t=>esc(t)+'<br>').join('')}Datos de Contífico del ${esc(diaCorto(fmtDia.format(new Date(c.cargado_at))))} a las ${hora(c.cargado_at)}.</p>
     ${corr&&corr.lista.length?`<div><p class="lbl">Correcciones</p><ul class="ajs">${corr.lista.map(a=>`<li><span class="${a.deshecha?'nulo':''}">${esc(textoAjuste(a))}</span><span class="bots">${a.deshecha||a.tipo==='factura'?'':`<button class="btn link" data-act="deshacer" data-f="${d.fecha}" data-id="${a.id}">Deshacer</button>`}</span>
-      <small>${esc(a.motivo)} · aprobó ${esc(a.por)} el ${esc(diaCorto(fmtDia.format(new Date(a.at))))} a las ${hora(a.at)}${a.deshecha?` · deshecha por ${esc(a.deshecha.por)}: ${esc(a.deshecha.motivo)}`:''}</small></li>`).join('')}</ul></div>`:''}
+      <small>${deQueDia(a)?'':esc(a.motivo)+' · '}aprobó ${esc(a.por)} el ${esc(diaCorto(fmtDia.format(new Date(a.at))))} a las ${hora(a.at)}${a.deshecha?` · deshecha por ${esc(a.deshecha.por)}: ${esc(a.deshecha.motivo)}`:''}</small></li>`).join('')}</ul></div>`:''}
     ${corr&&x.todos?`<div><button class="btn sm" data-act="revisar" data-f="${d.fecha}">Revisar y corregir</button></div>`:''}</div>`;
 }
 /* ---------- correcciones de días cerrados ----------
    Lo que anotó el cajero no cambia: cada corrección se guarda al lado, con el valor anterior, y vale con el PIN de administración. */
 function textoAjuste(a){
   const fac=a.factura?`, factura ${a.factura.slice(-5)}`:'', f=x=>x.toLowerCase();
+  const de=deQueDia(a); if(de) return `Factura ${a.factura.slice(-5)} por ${money(a.monto_c)} en tarjeta: es del ${diaCorto(de)}`;
   if(a.tipo==='agrega') return `Agregar ${money(a.monto_c)} por ${f(a.forma)}${fac}`;
   if(a.tipo==='quita') return `Quitar ${money(a.monto_antes_c)} por ${f(a.forma_antes)}`;
   if(a.tipo==='factura') return `Marcar como facturado ${money(a.monto_c)} por ${f(a.forma)}${fac}`;
@@ -432,13 +469,16 @@ const efecto=i=>{ const d={Efectivo:0,Tarjeta:0,Transferencia:0}; if(i.forma) d[
 // y siempre que a esa forma de pago le falte de verdad ese monto (si no, puede estar dentro de un total del día).
 // Lo dudoso (montos parecidos, totales del día) no se propone: queda en la lista para que lo decida administración.
 function sugerir(r){
-  const items=[], dif={...r.dif}, usado=new Set(), cj=r.caja.filter(c=>c.editable), libres=new Set(cj);
+  const items=[], dif={...r.dif}, avisos=r.avisos=[], usado=new Set(), cj=r.caja.filter(c=>c.editable), libres=new Set(cj);
   const total=d=>Object.values(d).reduce((a,x)=>a+Math.abs(x),0);
-  const probar=i=>{ if(dif[i.forma]>TOL_TR-i.monto_c) return false; const e=efecto(i), n={}; for(const k in dif) n[k]=dif[k]+e[k]; if(total(n)>total(dif)) return false; Object.assign(dif,n); items.push({sel:false,...i}); return true; };
+  let lote=r.loteDif;   // días anotados cobro por cobro: una corrección no puede alejar la tarjeta del lote, que es lo que de verdad se cobró
+  const probar=i=>{ if(dif[i.forma]>TOL_TR-i.monto_c) return false; const e=efecto(i), n={}; for(const k in dif) n[k]=dif[k]+e[k]; if(total(n)>total(dif)) return false;
+    if(lote!=null&&i.tipo==='cambia'&&e.Tarjeta){ if(Math.abs(lote-e.Tarjeta)>Math.abs(lote)+TOL_TC){ avisos.push(`La factura ${i.factura.slice(-5)} (${money(i.monto_c)}) está en Contífico por ${i.forma.toLowerCase()} y en la caja por ${i.forma_antes.toLowerCase()}, pero el lote Datafast coincide con la caja. Revisa la forma de pago en Contífico.`); return false; } lote-=e.Tarjeta; }
+    Object.assign(dif,n); items.push({sel:false,...i}); return true; };
   const ct=r.contifico.map((x,i)=>({...x,i})).filter(x=>!x.marcada);
   for(const x of ct){ const p=r.pendientes.find(p=>p.forma===x.forma&&p.monto_c===x.monto_c&&!items.some(i=>i.mov===p.mov));
     if(p&&probar({tipo:'factura',mov:p.mov,forma:x.forma,monto_c:x.monto_c,forma_antes:p.forma,monto_antes_c:p.monto_c,factura:x.factura,motivo:`Se anotó sin factura el ${diaCorto(p.fecha)} (${p.detalle}) y ya la tiene.`})) usado.add(x.i); }
-  for(const x of ct){ if(usado.has(x.i)) continue; const c=[...libres].find(c=>c.monto_c===x.monto_c&&c.forma!==x.forma&&!c.sin_autorizar);
+  for(const x of ct){ if(usado.has(x.i)||(r.porLote&&x.forma==='Tarjeta')) continue; const c=[...libres].find(c=>c.monto_c===x.monto_c&&c.forma!==x.forma&&!c.sin_autorizar);
     if(c&&probar({tipo:'cambia',mov:c.mov,forma:x.forma,monto_c:x.monto_c,forma_antes:c.forma,monto_antes_c:c.monto_c,factura:x.factura,motivo:`En Contífico la factura se pagó por ${x.forma.toLowerCase()}.`})){ usado.add(x.i); libres.delete(c); } }
   for(const x of ct){ if(usado.has(x.i)||x.forma==='Tarjeta'||[...libres].some(c=>c.forma===x.forma&&!c.sin_autorizar)) continue;
     if(probar({tipo:'agrega',mov:null,forma:x.forma,monto_c:x.monto_c,factura:x.factura,motivo:'Está en Contífico y no se anotó en la caja.'})) usado.add(x.i); }
@@ -453,6 +493,9 @@ function sobrantes(r,items){
 async function abrirRevision(fecha){
   const r=await API.revision(ADM.p.id,ADM.pin,fecha); if(!ADM) return;
   if(!r.ok){ errGlobal=r.error; pintar(); errGlobal=''; return; }
+  const dia=ADM.data.dias.find(d=>d.fecha===fecha), x=cuentas(dia,ADM.data.modo);
+  if(x.falta!=null) r.dif.Tarjeta=x.falta;   // con el lote y con lo que se facturó otro día
+  r.porLote=x.porLote; r.loteDif=x.porLote?null:x.tcVsLote;
   flow={tipo:'corregir',paso:'revision',p:null,pin:'',err:'',d:{fecha,r,items:sugerir(r),ed:null}}; pintar(); if(window.scrollTo) try{window.scrollTo(0,0);}catch(e){}
 }
 function agregarManual(f){
@@ -468,15 +511,16 @@ function htmlRevision(f){
   const {r,items,ed,fecha}=f.d, sel=items.filter(i=>i.sel), con={...r.dif}; sel.forEach(i=>{const e=efecto(i); for(const k in con) con[k]+=e[k];});
   const enLista=m=>items.some(i=>i.mov===m), facs=x=>items.some(i=>i.factura===x.factura&&i.forma===x.forma);
   const dia=ADM&&ADM.data&&ADM.data.dias.find(d=>d.fecha===fecha), x=dia?cuentas(dia,ADM.data.modo):null, dEf=con.Efectivo-r.dif.Efectivo - sel.filter(i=>i.tipo==='factura'&&i.forma==='Efectivo').reduce((a,i)=>a+i.monto_c,0);
-  const sobra=sobrantes(r,items), cls=n=>Math.abs(n)>TOL_TC?'bad':'ok', cajaL=r.caja.filter(c=>!enLista(c.mov)||c.mov==null), ctL=r.contifico.map((c,i)=>({...c,i})).filter(c=>c.forma!=='Tarjeta'&&!facs(c)), tj=r.contifico.filter(c=>c.forma==='Tarjeta'&&!facs(c));
-  const edita=c=>`<form class="ed">${ed.modo==='quita'?'':`<div class="campo"><label for="ed-forma">Forma de pago</label><select id="ed-forma" data-ed="forma">${FORMAS.map(o=>`<option${o===ed.forma?' selected':''}>${o}</option>`).join('')}</select></div>
+  const sobra=sobrantes(r,items), cls=n=>Math.abs(n)>TOL_TC?'bad':'ok', cajaL=r.caja.filter(c=>!enLista(c.mov)||c.mov==null), ctL=r.contifico.map((c,i)=>({...c,i})).filter(c=>c.forma!=='Tarjeta'&&!facs(c)), tj=r.porLote?[]:r.contifico.filter(c=>c.forma==='Tarjeta'&&!facs(c));
+  const edita=c=>`<form class="ed">${ed.modo==='quita'?'':`<div class="campo"><label for="ed-forma">Forma de pago</label><select id="ed-forma" data-ed="forma">${FORMAS.filter(o=>!r.porLote||o!=='Tarjeta').map(o=>`<option${o===ed.forma?' selected':''}>${o}</option>`).join('')}</select></div>
       <div class="campo"><label for="ed-monto">Monto correcto</label><input type="text" inputmode="decimal" id="ed-monto" data-ed="monto" autocomplete="off" value="${esc(ed.monto)}"></div>`}
       <div class="campo ancho"><label for="ed-motivo">¿Por qué?</label><input type="text" id="ed-motivo" data-ed="motivo" autocomplete="off" maxlength="200" value="${esc(ed.motivo)}"></div>
       <button type="button" class="btn sm pri" data-act="edOk">Añadir a la lista</button><button type="button" class="btn sm" data-act="edCerrar">Cancelar</button></form>`;
   return `<div class="corr bloque"><p><b>${esc(diaLargo(fecha))}.</b> Marca lo que quieras corregir y apruébalo con tu PIN. Lo que anotó el cajero no se borra.</p>
     <div class="cmp" style="border-top:0;padding-top:0"><table><caption>Diferencia con Contífico</caption><thead><tr><th scope="col">Pago</th><th scope="col">Ahora</th><th scope="col">Con lo marcado</th></tr></thead>
       <tbody>${FORMAS.map(k=>`<tr><th scope="row">${k}</th><td class="${cls(r.dif[k])}">${money(r.dif[k])}</td><td class="${cls(con[k])}"><b>${money(con[k])}</b></td></tr>`).join('')}</tbody></table></div>
-    <div><h3>Correcciones propuestas</h3>${items.length?items.map((i,n)=>`<label class="chk sug"><input type="checkbox" data-sug="${n}" ${i.sel?'checked':''}><span>${esc(textoAjuste(i))}</span><small>${esc(i.motivo)}${i.tipo==='factura'?' No se puede deshacer.':''}</small></label>`).join(''):'<p class="muted">No hay ninguna segura. Revisa abajo lo que no coincide.</p>'}</div>
+    <div><h3>Correcciones propuestas</h3>${items.length?items.map((i,n)=>`<label class="chk sug"><input type="checkbox" data-sug="${n}" ${i.sel?'checked':''}><span>${esc(textoAjuste(i))}</span><small>${esc(i.motivo)}${i.tipo==='factura'?' No se puede deshacer.':''}</small></label>`).join(''):'<p class="muted">No hay ninguna segura. Revisa abajo lo que no coincide.</p>'}${r.avisos.map(t=>`<p class="aviso warn">${esc(t)}</p>`).join('')}
+      ${r.porLote?'<p class="muted small">La tarjeta sale del lote y no se corrige. Si un cobro se anotó en otra forma y en realidad fue con tarjeta, quítalo: ya está dentro del lote.</p>':''}</div>
     ${sobra.length?`<p class="aviso warn" id="ojo-doble">Antes de agregar: este día sobran ${sobra.join(' y ')}. Confirma que ese cobro no se anotó ahí, porque se contaría dos veces.</p>`:''}
     ${dEf&&x&&x.difCaja!=null?`<p class="aviso warn">Cambia el efectivo del día: la diferencia del cajón pasa de ${money(x.difCaja)} a ${money(x.difCaja-dEf)}. El conteo del cierre sigue igual.</p>`:''}
     <p class="err">${esc(f.err)}</p>
@@ -486,6 +530,13 @@ function htmlRevision(f){
         <small>${c.mov==null||c.ajuste?'Es una corrección ya aprobada.':`${hora(c.hora)} · anotó ${esc(c.por)}${c.detalle?' · '+esc(c.detalle):''}${c.sin_autorizar?' · en Contífico está en un documento que el SRI no ha autorizado':''}${!c.editable?' · se anotó sin factura y se marcó como facturado este día':''}`}</small>${ed&&ed.mov===c.mov&&c.editable?edita(c):''}</li>`).join('')}</ul>`:''}
       ${ctL.length||tj.length?`<p class="lbl" style="margin-top:12px">Facturado en Contífico</p><ul class="ajs">${ctL.map(c=>`<li><span>${money(c.monto_c)} · ${esc(c.forma.toLowerCase())} · factura ${esc(c.factura.slice(-5))}</span><span class="bots">${c.marcada?'':`<button class="btn link" data-act="ctAgregar" data-i="${c.i}">Agregar</button>`}</span>${c.marcada?`<small>Ya está en la caja: se anotó sin factura y se marcó como facturado el ${esc(diaCorto(c.marcada))}.</small>`:''}</li>`).join('')}
         ${tj.length?`<li><span>${money(tj.reduce((a,c)=>a+c.monto_c,0))} · tarjeta · ${tj.length} ${tj.length===1?'factura':'facturas'}</span><small>La tarjeta se suele anotar como un total del día: si no cuadra, cambia ese total.</small></li>`:''}</ul>`:''}</div>`:''}</div>`;
+}
+// Cuánto falta facturar en tarjeta en todos los días ya comparados. Lo facturado de más un día compensa lo que faltó otro.
+function htmlPorFacturar(filas,D){
+  const l=filas.filter(({x})=>x.falta!=null); if(!l.length) return '';
+  const n=l.reduce((a,{x})=>a+x.falta,0), p=D.sin_factura.filter(m=>m.forma==='Tarjeta').reduce((a,m)=>a+m.monto_c,0), ult=diaCorto(l[0].d.fecha), pri=diaCorto(l[l.length-1].d.fecha);
+  return `<div class="panel" id="porFacturar"><div class="fila"><h2>${n<-TOL_TC?'Facturado de más en tarjeta':'Falta facturar en tarjeta'}</h2><b class="num tot ${Math.abs(n)>TOL_TC?'bad':'ok'}">${money(n<-TOL_TC?-n:n)}</b></div>
+    <p class="muted small">${l.length===1?`Solo el ${esc(ult)}`:`Suma del ${esc(pri)} al ${esc(ult)}`}: lo cobrado con tarjeta menos lo facturado con tarjeta en Contífico.${l.length>1?' Lo facturado de más un día compensa lo que faltó otro.':''}${p?` Aparte, ${money(p)} con tarjeta están en Pendientes de facturar.`:''}</p></div>`;
 }
 function htmlAdmin(){
   if(!ADM) return `<div class="panel"><h2>Administración</h2><p>Aquí se ven las diferencias de cada día, los cobros sin factura y los PIN. Entra con tu PIN de administración.</p><button class="btn pri" data-act="admEntrar">Entrar</button></div>`;
@@ -498,6 +549,7 @@ function htmlAdmin(){
   let h=`<div class="panel"><div class="fila"><h2>Lo que necesita tu atención</h2><span class="fila"><button class="btn sm" data-act="admRecargar">Actualizar</button><button class="btn sm" data-act="admSalir">Salir</button></span></div>
     <p class="muted small">Últimos 14 días. El cajero no ve esta pantalla ni las diferencias.</p>
     ${at.length?`<ul class="at">${at.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p class="aviso ok">Nada pendiente.</p>'}</div>
+    ${htmlPorFacturar(filas,D)}
     <div class="panel"><div class="fila"><h2>Entregado a administración</h2><b class="num" style="font-family:var(--font-d);font-size:1.4rem">${money(totEnt)}</b></div>
     ${hayPuso?'<p class="muted small">Neto: lo que cada uno recibió del cajón menos lo que puso.</p>':''}
     ${D.entregas.length?`<dl class="resumen num">${D.entregas.map(e=>`<dt>${esc(e.recibe)}${e.puso_c?` <span class="muted small">· recibió ${money(e.monto_c)} · puso ${money(e.puso_c)}</span>`:''}</dt><dd>${money(e.monto_c-(e.puso_c||0))}</dd>`).join('')}</dl>`:'<p class="muted">Sin entregas en estos días.</p>'}</div>
@@ -513,8 +565,8 @@ function htmlAdmin(){
         <div><span>Diferencia de efectivo</span>${v(x.difCaja,sem(x.difCaja,TOL_EF))}</div>
         <div><span>Pendiente de facturar</span>${v(x.pend.c,x.pend.c>0?'bad':'ok')}</div>
         <div><span>Lote Datafast</span>${v(d.lote_c)}</div>
-        <div><span>Tarjeta anotada</span>${v(x.tcAnot)}</div>
-        <div><span>Tarjeta sin explicar</span>${v(x.tcSinExp,sem(x.tcSinExp,TOL_TC))}</div>
+        ${!x.todos||d.ag.tc_f?`<div><span>Tarjeta anotada</span>${v(x.tcAnot)}</div>`:''}
+        ${x.todos?`<div><span>${x.falta<-TOL_TC?'Facturado de más en tarjeta':'Falta facturar en tarjeta'}</span>${v(x.falta==null?null:x.falta<-TOL_TC?-x.falta:x.falta,sem(x.falta,TOL_TC))}</div>`:`<div><span>Tarjeta sin explicar</span>${v(x.tcSinExp,sem(x.tcSinExp,TOL_TC))}</div>`}
       </div>${htmlContifico(d,x)}</div>`).join('');
   h+=`<div class="panel"><h2>PIN de cada persona</h2><p class="muted small">El PIN de caja es de 2 números y sirve para saber quién anotó. El de administración es de 4. Tú los creas o los cambias aquí; nadie más puede.</p>
     ${pinEdit&&pinEdit.ok?`<p class="aviso ok">${esc(pinEdit.ok)}</p>`:''}
